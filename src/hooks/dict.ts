@@ -716,7 +716,10 @@ export const dict = {
       externalTitle: "Gambar eksternal diblokir",
       externalDescription: "Memuat gambar ini akan menghubungi situs pihak ketiga dan mengungkapkan alamat IP perangkat Anda.",
       loadExternal: "Muat gambar eksternal",
-      blockedTitle: "Sumber gambar tidak aman dan tidak dapat dimuat"
+      blockedTitle: "Sumber gambar tidak aman dan tidak dapat dimuat",
+      loadingLocal: "Memuat gambar lokal...",
+      missingLocal: "Gambar lokal tidak ditemukan",
+      loadFailed: "Gambar tidak dapat dimuat"
     },
     mermaid: {
       loading: "Memuat diagram Mermaid...",
@@ -1566,7 +1569,10 @@ export const dict = {
       externalTitle: "External image blocked",
       externalDescription: "Loading this image contacts a third-party site and reveals your device IP address.",
       loadExternal: "Load external image",
-      blockedTitle: "This unsafe image source cannot be loaded"
+      blockedTitle: "This unsafe image source cannot be loaded",
+      loadingLocal: "Loading local image...",
+      missingLocal: "Local image not found",
+      loadFailed: "Image could not be loaded"
     },
     mermaid: {
       loading: "Rendering Mermaid diagram...",

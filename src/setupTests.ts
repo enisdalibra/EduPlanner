@@ -1,7 +1,14 @@
 // Setup file for Vitest
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
+
+// jsdom's Blob/File implementation is not structured-cloneable by Node's structuredClone,
+// which causes fake-indexeddb to strip Blob payloads to `{}`. Use Node's standard Web
+// Blob/File implementations so IndexedDB Blob round-trips match real browser behavior.
+globalThis.Blob = NodeBlob as unknown as typeof Blob;
+globalThis.File = NodeFile as unknown as typeof File;
 
 type UUID = `${string}-${string}-${string}-${string}-${string}`;
 

@@ -80,6 +80,7 @@ describe('EduPlannerDB migrations', () => {
       'classEnrollments',
       'classes',
       'grades',
+      'mediaAssets',
       'notes',
       'profile',
       'schedules',
@@ -115,6 +116,7 @@ describe('EduPlannerDB migrations', () => {
     expect(current.schedules.schema.indexes.map(({ name }) => name)).toEqual(
       expect.arrayContaining(['classId', 'recurrenceType', 'startDate']),
     );
+    expect(current.mediaAssets.schema.indexes.map(({ name }) => name)).toContain('createdAt');
 
     current.close();
   });
@@ -166,6 +168,69 @@ describe('EduPlannerDB migrations', () => {
 
     const migrated = await current.subjects.get('subj-1');
     expect(migrated?.classIds).toEqual(['c1']);
+    current.close();
+  });
+
+  it('adds mediaAssets table in v11 and stores binary Blobs separately from notes', async () => {
+    const databaseName = `migration-v10-${crypto.randomUUID()}`;
+    databaseNames.push(databaseName);
+    const v10 = new Dexie(databaseName);
+    v10.version(10).stores({
+      profile: 'id',
+      subjects: 'id, name, *classIds',
+      academicPeriods: 'id, name, isActive, startDate, endDate',
+      classes: 'id, academicPeriodId, archivedAt, name',
+      students: 'id, name, nis',
+      classEnrollments: 'id, &[classId+studentId], classId, studentId, endedAt',
+      attendances: 'id, [classId+date], [classId+subjectId+date], studentId, subjectId, classId, date',
+      grades: 'id, [classId+evaluationName], [classId+subjectId+evaluationName], [classId+subjectId], studentId, subjectId, classId',
+      notes: 'id, classId, *classIds, subjectId, type, [classId+type]',
+      tasks: 'id, date, status, classId, subjectId, [classId+date]',
+      teachingSessions: 'id, classId, subjectId, date, [classId+subjectId]',
+      studentNotes: 'id, studentId',
+      schedules: 'id, classId, recurrenceType, startDate',
+    });
+    await v10.open();
+    await v10.table('notes').add({
+      id: 'note-v10',
+      title: 'Materi Biologi',
+      content: '![Diagram](asset://550e8400-e29b-41d4-a716-446655440000)',
+      type: 'materi',
+      classIds: [],
+      createdAt: new Date('2026-11-27T00:00:00.000Z'),
+    });
+    v10.close();
+
+    const current = new EduPlannerDB(databaseName);
+    await current.open();
+
+    expect(current.verno).toBe(11);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const blob = new Blob([pngBytes], { type: 'image/png' });
+    await current.mediaAssets.add({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      mimeType: 'image/png',
+      width: 800,
+      height: 600,
+      sizeBytes: blob.size,
+      blob,
+      createdAt: new Date('2026-11-27T01:00:00.000Z'),
+    });
+
+    const storedNote = await current.notes.get('note-v10');
+    const storedAsset = await current.mediaAssets.get('550e8400-e29b-41d4-a716-446655440000');
+
+    expect(storedNote?.content).toBe('![Diagram](asset://550e8400-e29b-41d4-a716-446655440000)');
+    expect(storedNote?.content).not.toContain('data:image');
+    expect(storedAsset).toMatchObject({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      mimeType: 'image/png',
+      width: 800,
+      height: 600,
+      sizeBytes: pngBytes.length,
+    });
+    expect(storedAsset?.blob).toBeInstanceOf(Blob);
+
     current.close();
   });
 });
