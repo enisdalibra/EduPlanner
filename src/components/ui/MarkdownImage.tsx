@@ -257,7 +257,7 @@ export function MarkdownImage({
         >
           <span className="text-xs">{t('securityImages.loadingLocal')}</span>
         </div>
-      ) : activeLocalAsset?.status === 'missing' ? (
+      ) : activeLocalAsset?.status === 'missing' || broken ? (
         <div
           role="alert"
           className={cn(
@@ -267,17 +267,11 @@ export function MarkdownImage({
         >
           <Icon name="broken_image" className="text-lg leading-none" />
           <span className="break-all text-xs">
-            {t('securityImages.missingLocal')}: {src}
-          </span>
-        </div>
-      ) : broken ? (
-        <div className={cn(
-          "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
-          brokenBg
-        )}>
-          <Icon name="broken_image" className="text-lg leading-none" />
-          <span className="break-all text-xs">
-            {t('securityImages.loadFailed')}: {src}
+            {t(
+              activeLocalAsset?.status === 'missing'
+                ? 'securityImages.missingLocal'
+                : 'securityImages.loadFailed',
+            )}: {src}
           </span>
         </div>
       ) : (

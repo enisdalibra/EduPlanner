@@ -178,4 +178,58 @@ describe('optimizeLocalImage', () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-decode-url');
   });
+
+  it('falls back to JPEG when PNG exceeds 2 MB and WebP encoding returns null', async () => {
+    const close = vi.fn();
+    globalThis.createImageBitmap = vi.fn().mockResolvedValue({
+      width: 1200,
+      height: 800,
+      close,
+    } as unknown as ImageBitmap);
+
+    const jpegHeader = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const { toBlob } = mockCanvas((cb, type) => {
+      if (type === 'image/png') {
+        cb(makeImageBlob(PNG_HEADER, MAX_LOCAL_IMAGE_BYTES + 100, 'image/png'));
+        return;
+      }
+      if (type === 'image/webp') {
+        cb(null);
+        return;
+      }
+      if (type === 'image/jpeg') {
+        cb(makeImageBlob(jpegHeader, 400_000, 'image/jpeg'));
+        return;
+      }
+      cb(null);
+    });
+
+    const oversizedPng = makeImageBlob(PNG_HEADER, MAX_LOCAL_IMAGE_BYTES + 200, 'image/png');
+    const result = await optimizeLocalImage(oversizedPng);
+
+    expect(toBlob).toHaveBeenNthCalledWith(1, expect.any(Function), 'image/png', undefined);
+    expect(toBlob).toHaveBeenNthCalledWith(2, expect.any(Function), 'image/webp', 0.85);
+    expect(toBlob).toHaveBeenNthCalledWith(3, expect.any(Function), 'image/jpeg', 0.85);
+    expect(result.mimeType).toBe('image/jpeg');
+    expect(result.sizeBytes).toBe(400_000);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws ENCODE_FAILED when canvas.toBlob returns null for all attempts', async () => {
+    const close = vi.fn();
+    globalThis.createImageBitmap = vi.fn().mockResolvedValue({
+      width: 2400,
+      height: 1200,
+      close,
+    } as unknown as ImageBitmap);
+
+    mockCanvas((cb) => cb(null));
+
+    const file = makeImageBlob(WEBP_HEADER, 2048, 'image/webp');
+    await expect(optimizeLocalImage(file)).rejects.toMatchObject({
+      name: 'LocalImageError',
+      code: 'ENCODE_FAILED',
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });

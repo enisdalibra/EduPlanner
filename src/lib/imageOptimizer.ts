@@ -97,12 +97,12 @@ function encodeCanvasToBlob(
   canvas: HTMLCanvasElement,
   mimeType: LocalImageMime,
   quality?: number,
-): Promise<Blob> {
-  return new Promise<Blob>((resolve, reject) => {
+): Promise<Blob | null> {
+  return new Promise<Blob | null>((resolve) => {
     canvas.toBlob(
       (result) => {
         if (!result || result.size <= 0) {
-          reject(new LocalImageError('DECODE_FAILED', `Failed to encode image as ${mimeType}.`));
+          resolve(null);
           return;
         }
         resolve(result);
@@ -113,49 +113,75 @@ function encodeCanvasToBlob(
   });
 }
 
+async function tryLossyEncode(
+  canvas: HTMLCanvasElement,
+  targetMime: 'image/webp' | 'image/jpeg',
+  maxBytes: number,
+  requireExactMime: boolean,
+): Promise<{ blob: Blob; mimeType: LocalImageMime } | { producedAny: boolean }> {
+  let producedAny = false;
+
+  for (const quality of LOSSY_QUALITY_STEPS) {
+    const blob = await encodeCanvasToBlob(canvas, targetMime, quality);
+    if (!blob) {
+      break;
+    }
+    producedAny = true;
+
+    const normalizedType = blob.type.trim().toLowerCase();
+    if (requireExactMime && normalizedType && normalizedType !== targetMime) {
+      break;
+    }
+
+    const actualMime = isAllowedLocalImageMime(normalizedType) ? normalizedType : targetMime;
+    if (blob.size <= maxBytes) {
+      return { blob, mimeType: actualMime };
+    }
+  }
+
+  return { producedAny };
+}
+
 async function encodeWithinLimit(
   canvas: HTMLCanvasElement,
   preferredMime: LocalImageMime,
   maxBytes: number,
 ): Promise<{ blob: Blob; mimeType: LocalImageMime }> {
+  let producedAny = false;
+
   if (preferredMime === 'image/webp' || preferredMime === 'image/jpeg') {
-    for (const quality of LOSSY_QUALITY_STEPS) {
-      const blob = await encodeCanvasToBlob(canvas, preferredMime, quality);
-      const actualMime = isAllowedLocalImageMime(blob.type) ? blob.type : preferredMime;
-      if (blob.size <= maxBytes) {
-        return { blob, mimeType: actualMime };
+    const result = await tryLossyEncode(canvas, preferredMime, maxBytes, false);
+    if ('blob' in result) {
+      return result;
+    }
+    producedAny = result.producedAny;
+  } else {
+    // PNG: try lossless PNG first.
+    const pngBlob = await encodeCanvasToBlob(canvas, 'image/png');
+    if (pngBlob) {
+      producedAny = true;
+      if (pngBlob.size <= maxBytes) {
+        const actualMime = isAllowedLocalImageMime(pngBlob.type) ? pngBlob.type : 'image/png';
+        return { blob: pngBlob, mimeType: actualMime };
       }
     }
-    throw new LocalImageError(
-      'SIZE_LIMIT_EXCEEDED',
-      `Optimized image exceeds maximum size of ${maxBytes} bytes.`,
-    );
+
+    // PNG fallback compression: try WebP first, then JPEG if WebP encoding is unsupported or still too large.
+    const webpResult = await tryLossyEncode(canvas, 'image/webp', maxBytes, true);
+    if ('blob' in webpResult) {
+      return webpResult;
+    }
+    producedAny = producedAny || webpResult.producedAny;
+
+    const jpegResult = await tryLossyEncode(canvas, 'image/jpeg', maxBytes, false);
+    if ('blob' in jpegResult) {
+      return jpegResult;
+    }
+    producedAny = producedAny || jpegResult.producedAny;
   }
 
-  // PNG: try lossless PNG first.
-  const pngBlob = await encodeCanvasToBlob(canvas, 'image/png');
-  if (pngBlob.size <= maxBytes) {
-    const actualMime = isAllowedLocalImageMime(pngBlob.type) ? pngBlob.type : 'image/png';
-    return { blob: pngBlob, mimeType: actualMime };
-  }
-
-  // PNG fallback compression: try WebP first, then JPEG if WebP encoding is unsupported or still too large.
-  for (const quality of LOSSY_QUALITY_STEPS) {
-    const webpBlob = await encodeCanvasToBlob(canvas, 'image/webp', quality);
-    if (webpBlob.type && webpBlob.type.toLowerCase() !== 'image/webp') {
-      break;
-    }
-    if (webpBlob.size <= maxBytes) {
-      return { blob: webpBlob, mimeType: 'image/webp' };
-    }
-  }
-
-  for (const quality of LOSSY_QUALITY_STEPS) {
-    const jpegBlob = await encodeCanvasToBlob(canvas, 'image/jpeg', quality);
-    if (jpegBlob.size <= maxBytes) {
-      const actualMime = isAllowedLocalImageMime(jpegBlob.type) ? jpegBlob.type : 'image/jpeg';
-      return { blob: jpegBlob, mimeType: actualMime };
-    }
+  if (!producedAny) {
+    throw new LocalImageError('ENCODE_FAILED', `Failed to encode image as ${preferredMime}.`);
   }
 
   throw new LocalImageError(

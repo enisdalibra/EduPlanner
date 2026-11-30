@@ -110,6 +110,20 @@ describe('localImageAsset', () => {
         code: 'MIME_MISMATCH',
       });
     });
+
+    it('validates file extension against magic bytes even when file.type is empty', async () => {
+      const validPngFile = new File([PNG_BYTES], 'diagram.png', { type: '' });
+      const fakeJpgExt = new File([PNG_BYTES], 'diagram.jpg', { type: '' });
+      const unsupportedExt = new File([PNG_BYTES], 'diagram.gif', { type: '' });
+
+      expect(await validateLocalImageFile(validPngFile)).toBe('image/png');
+      await expect(validateLocalImageFile(fakeJpgExt)).rejects.toMatchObject({
+        code: 'MIME_MISMATCH',
+      });
+      await expect(validateLocalImageFile(unsupportedExt)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_MIME',
+      });
+    });
   });
 
   describe('calculateTargetDimensions', () => {

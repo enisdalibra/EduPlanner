@@ -24,8 +24,28 @@ export type LocalImageErrorCode =
   | 'INVALID_MAGIC_BYTES'
   | 'MIME_MISMATCH'
   | 'DECODE_FAILED'
+  | 'ENCODE_FAILED'
   | 'SIZE_LIMIT_EXCEEDED'
   | 'CANVAS_UNAVAILABLE';
+
+const EXTENSION_TO_MIME: Readonly<Record<string, LocalImageMime>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+function getFileExtension(file: Blob): string | null {
+  if (!('name' in file) || typeof (file as File).name !== 'string') {
+    return null;
+  }
+  const name = (file as File).name.trim();
+  const dotIndex = name.lastIndexOf('.');
+  if (dotIndex <= 0 || dotIndex === name.length - 1) {
+    return null;
+  }
+  return name.slice(dotIndex + 1).toLowerCase();
+}
 
 export class LocalImageError extends Error {
   readonly code: LocalImageErrorCode;
@@ -98,6 +118,15 @@ export async function validateLocalImageFile(file: Blob): Promise<LocalImageMime
     );
   }
 
+  const extension = getFileExtension(file);
+  const extensionMime = extension ? EXTENSION_TO_MIME[extension] : undefined;
+  if (extension && !extensionMime) {
+    throw new LocalImageError(
+      'UNSUPPORTED_MIME',
+      `Unsupported image file extension ".${extension}". Only PNG, JPEG, and WebP are allowed.`,
+    );
+  }
+
   const headerBuffer = await file.slice(0, 12).arrayBuffer();
   const detectedMime = detectImageMimeFromBytes(new Uint8Array(headerBuffer));
   if (!detectedMime) {
@@ -111,6 +140,13 @@ export async function validateLocalImageFile(file: Blob): Promise<LocalImageMime
     throw new LocalImageError(
       'MIME_MISMATCH',
       `Declared MIME type "${declaredMime}" does not match binary signature "${detectedMime}".`,
+    );
+  }
+
+  if (extensionMime && extensionMime !== detectedMime) {
+    throw new LocalImageError(
+      'MIME_MISMATCH',
+      `File extension ".${extension}" does not match binary signature "${detectedMime}".`,
     );
   }
 
