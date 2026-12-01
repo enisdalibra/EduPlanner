@@ -310,7 +310,20 @@ export const dict = {
       emptyStateDesc: "Buat catatan dengan dukungan Markdown untuk modul Anda.",
       btnReadFull: "Baca Full",
       tooltipEdit: "Edit Catatan",
-      tooltipDelete: "Hapus Catatan"
+      tooltipDelete: "Hapus Catatan",
+      insertImage: "Sisipkan Gambar",
+      insertingImage: "Memproses gambar...",
+      dropImageHint: "Lepaskan gambar (PNG, JPEG, WebP) untuk menyisipkan",
+      defaultImageAlt: "gambar",
+      imageInsertSuccess: "Gambar berhasil disisipkan",
+      imageInsertSuccessMultiple: "{{count}} gambar berhasil disisipkan",
+      imageErrorEmpty: "Berkas gambar kosong dan tidak dapat disisipkan.",
+      imageErrorUnsupported: "Format berkas tidak didukung. Gunakan gambar PNG, JPEG, atau WebP.",
+      imageErrorInvalidSignature: "Isi berkas bukan gambar PNG, JPEG, atau WebP yang valid.",
+      imageErrorMismatch: "Tipe atau ekstensi berkas tidak sesuai dengan isi gambar sebenarnya.",
+      imageErrorTooLarge: "Ukuran gambar melebihi batas maksimum 2 MB setelah optimasi.",
+      imageErrorProcessFailed: "Gagal memproses gambar. Coba berkas gambar lain.",
+      imageErrorContentLimit: "Isi catatan melebihi batas panjang maksimum untuk menyisipkan gambar."
     },
     materialsPage: {
       title: "Materi Ajar",
@@ -1163,7 +1176,20 @@ export const dict = {
       emptyStateDesc: "Create Markdown-supported notes for your modules.",
       btnReadFull: "Read Full",
       tooltipEdit: "Edit Note",
-      tooltipDelete: "Delete Note"
+      tooltipDelete: "Delete Note",
+      insertImage: "Insert Image",
+      insertingImage: "Processing image...",
+      dropImageHint: "Drop image (PNG, JPEG, WebP) to insert",
+      defaultImageAlt: "image",
+      imageInsertSuccess: "Image inserted",
+      imageInsertSuccessMultiple: "{{count}} images inserted",
+      imageErrorEmpty: "The image file is empty and cannot be inserted.",
+      imageErrorUnsupported: "Unsupported file format. Use a PNG, JPEG, or WebP image.",
+      imageErrorInvalidSignature: "File contents are not a valid PNG, JPEG, or WebP image.",
+      imageErrorMismatch: "File type or extension does not match the actual image contents.",
+      imageErrorTooLarge: "Image size exceeds the 2 MB maximum limit after optimization.",
+      imageErrorProcessFailed: "Failed to process image. Please try another image file.",
+      imageErrorContentLimit: "Note content exceeds the maximum length limit to insert an image."
     },
     materialsPage: {
       title: "Teaching Materials",

@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/icon";
 import { countQuizQuestions } from "@/lib/quizParser";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { partitionSubjectsForClasses } from "@/lib/subjectRelations";
+import { useLocalImageInsert } from "./hooks/useLocalImageInsert";
 
 // ─── Word counter ─────────────────────────────────────────────────────────────
 
@@ -47,6 +48,17 @@ export function MaterialEditView() {
   const [initialized, setInitialized] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleAfterImageInsert = useCallback(() => {
+    setMode("write");
+  }, []);
+
+  const imageInsert = useLocalImageInsert({
+    textareaRef: contentRef,
+    content,
+    setContent,
+    onAfterInsert: handleAfterImageInsert,
+  });
 
   const insertQuizTemplate = () => {
     const textarea = contentRef.current;
@@ -218,6 +230,38 @@ export function MaterialEditView() {
           ))}
         </div>
 
+        <input
+          ref={imageInsert.fileInputRef}
+          type="file"
+          accept={imageInsert.accept}
+          multiple
+          className="hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={imageInsert.handleFileInputChange}
+        />
+
+        <button
+          type="button"
+          onClick={imageInsert.openFilePicker}
+          disabled={imageInsert.isProcessing}
+          aria-busy={imageInsert.isProcessing}
+          aria-label={imageInsert.isProcessing ? t("notesPage.insertingImage") : t("notesPage.insertImage")}
+          className={cn(
+            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+            imageInsert.isProcessing ? "opacity-60 cursor-not-allowed" : btnGhost
+          )}
+          title={t("notesPage.insertImage")}
+        >
+          <Icon
+            name={imageInsert.isProcessing ? "sync" : "add_photo_alternate"}
+            className={cn("w-4 h-4", imageInsert.isProcessing && "animate-spin")}
+          />
+          <span className="hidden md:inline">
+            {imageInsert.isProcessing ? t("notesPage.insertingImage") : t("notesPage.insertImage")}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={insertQuizTemplate}
@@ -317,22 +361,51 @@ export function MaterialEditView() {
           mode === "write" ? "max-w-4xl" : "max-w-3xl"
         )}>
           {mode === "write" ? (
-            <textarea
-              maxLength={INPUT_LIMITS.noteContent}
-              ref={contentRef}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={t("materialsPage.placeholderContent")}
+            <div
+              onDragEnter={imageInsert.handleDragEnter}
+              onDragOver={imageInsert.handleDragOver}
+              onDragLeave={imageInsert.handleDragLeave}
+              onDrop={imageInsert.handleDrop}
+              data-dragging-image={imageInsert.isDraggingOver ? "true" : undefined}
               className={cn(
-                "flex-1 w-full resize-none border-0 outline-none focus:outline-none focus:ring-0 font-mono text-sm leading-relaxed bg-transparent",
-                "min-h-[60vh]",
-                isDark
-                  ? "text-white/90 placeholder:text-white/20 caret-primary"
-                  : "text-gray-800 placeholder:text-gray-300 caret-primary"
+                "relative flex-1 flex flex-col rounded-2xl transition-colors",
+                imageInsert.isDraggingOver &&
+                  "border-2 border-dashed border-primary bg-primary/5 p-3 -m-3"
               )}
-              spellCheck={false}
-              autoFocus
-            />
+            >
+              <textarea
+                maxLength={INPUT_LIMITS.noteContent}
+                ref={contentRef}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                onPaste={imageInsert.handlePaste}
+                placeholder={t("materialsPage.placeholderContent")}
+                className={cn(
+                  "flex-1 w-full resize-none border-0 outline-none focus:outline-none focus:ring-0 font-mono text-sm leading-relaxed bg-transparent",
+                  "min-h-[60vh]",
+                  isDark
+                    ? "text-white/90 placeholder:text-white/20 caret-primary"
+                    : "text-gray-800 placeholder:text-gray-300 caret-primary"
+                )}
+                spellCheck={false}
+                autoFocus
+              />
+              {imageInsert.isDraggingOver && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={cn(
+                    "pointer-events-none absolute inset-x-4 bottom-4 flex items-center justify-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-xs font-medium shadow-sm backdrop-blur-sm",
+                    isDark
+                      ? "bg-gray-900/90 text-primary"
+                      : "bg-white/95 text-primary"
+                  )}
+                >
+                  <Icon name="add_photo_alternate" className="w-4 h-4" />
+                  <span>{t("notesPage.dropImageHint")}</span>
+                </div>
+              )}
+            </div>
           ) : (
             <>
               {content ? (
