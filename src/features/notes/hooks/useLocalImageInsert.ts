@@ -72,6 +72,13 @@ export function useLocalImageInsert({
     };
   }, []);
 
+  useEffect(() => {
+    if (disabled) {
+      dragDepthRef.current = 0;
+      setIsDraggingOver(false);
+    }
+  }, [disabled]);
+
   const processFiles = useCallback(
     async (files: Iterable<File> | FileList): Promise<LocalImageAsset[]> => {
       const fileList = Array.from(files);
