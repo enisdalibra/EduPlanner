@@ -1,13 +1,21 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from 'react-markdown';
 import { MarkdownImage } from '@/components/ui/MarkdownImage';
 import { MermaidDiagram } from '@/components/ui/MermaidDiagram';
 import { useIsDark } from '@/hooks/useTheme';
+import { isAssetUri } from '@/lib/localImageAsset';
 import { markdownRemarkPlugins, markdownRehypePlugins } from '@/lib/markdownPlugins';
 import { preprocessMarkdown } from '@/lib/preprocessMarkdown';
 import { cn } from '@/lib/utils';
 
 const MERMAID_LANG_RE = /(?:^|\s)language-mermaid(?:\s|$)/i;
+
+function markdownUrlTransform(url: string, key: string): string {
+  if (key === 'src' && isAssetUri(url)) {
+    return url.trim();
+  }
+  return defaultUrlTransform(url);
+}
 
 interface MarkdownRenderContextValue {
   isDark: boolean;
@@ -151,6 +159,7 @@ export function MarkdownRenderer({
       <ReactMarkdown
         remarkPlugins={markdownRemarkPlugins}
         rehypePlugins={markdownRehypePlugins}
+        urlTransform={markdownUrlTransform}
         components={mergedComponents}
       >
         {processedContent}

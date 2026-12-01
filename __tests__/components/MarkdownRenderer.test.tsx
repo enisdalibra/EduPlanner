@@ -1,8 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownRenderer } from '@/components/ui/MarkdownRenderer';
+import { db } from '@/db/database';
 import { ThemeProvider } from '@/hooks/useTheme';
 import * as mermaidRenderer from '@/lib/mermaidRenderer';
+import { parsePresentation } from '@/lib/presentationParser';
+import { parseQuiz } from '@/lib/quizParser';
 
 describe('MarkdownRenderer', () => {
   beforeEach(() => {
@@ -316,5 +319,103 @@ describe('MarkdownRenderer', () => {
     } finally {
       renderSpy.mockRestore();
     }
+  });
+
+  describe('asset://<uuid> Local Image Asset rendering', () => {
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+
+    afterEach(async () => {
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      vi.restoreAllMocks();
+      await db.mediaAssets.clear();
+    });
+
+    it('renders standard and Obsidian floated asset://<uuid> images offline without external gate', async () => {
+      const assetId = '550e8400-e29b-41d4-a716-446655440010';
+      const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      await db.mediaAssets.add({
+        id: assetId,
+        mimeType: 'image/png',
+        width: 800,
+        height: 600,
+        sizeBytes: pngBytes.length,
+        blob: new Blob([pngBytes], { type: 'image/png' }),
+        createdAt: new Date(),
+      });
+
+      const createObjectURL = vi.fn(() => 'blob:rendered-local-asset');
+      const revokeObjectURL = vi.fn();
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+
+      const markdown = [
+        'Paragraf pengantar materi.',
+        '',
+        `![[asset://${assetId}|kiri|40%|Siklus Air]]`,
+        '',
+        `![Diagram Standar](asset://${assetId})`,
+      ].join('\n');
+
+      const { container, unmount } = render(<MarkdownRenderer>{markdown}</MarkdownRenderer>);
+
+      await waitFor(() => {
+        expect(screen.getByRole('img', { name: 'Siklus Air' })).toHaveAttribute(
+          'src',
+          'blob:rendered-local-asset',
+        );
+        expect(screen.getByRole('img', { name: 'Diagram Standar' })).toHaveAttribute(
+          'src',
+          'blob:rendered-local-asset',
+        );
+      });
+
+      expect(screen.queryByRole('button', { name: /muat gambar eksternal/i })).not.toBeInTheDocument();
+
+      const figures = container.querySelectorAll('figure');
+      expect(figures).toHaveLength(2);
+      expect(figures[0].style.float).toBe('left');
+      expect(figures[0].style.width).toBe('40%');
+      expect(figures[0].closest('p')).toBeNull();
+
+      unmount();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:rendered-local-asset');
+    });
+
+    it('keeps asset: restricted to img src and preserves slide and quiz parsing compatibility', () => {
+      const assetId = '550e8400-e29b-41d4-a716-446655440020';
+      const { container } = render(
+        <MarkdownRenderer>{`[Tautan tidak diizinkan](asset://${assetId})`}</MarkdownRenderer>,
+      );
+
+      const link = container.querySelector('a');
+      expect(link?.getAttribute('href')).toBe('');
+
+      const materialDoc = [
+        '## Slide 1',
+        `![kanan|40%|Peta](asset://${assetId})`,
+        '',
+        'Penjelasan singkat.',
+        '',
+        '## Soal 1',
+        `![Gambar soal](asset://${assetId})`,
+        'Apa nama proses pada gambar?',
+        '',
+        '* Fotosintesis [*]',
+        '* Respirasi',
+      ].join('\n');
+
+      const slides = parsePresentation(materialDoc, 'Biologi');
+      expect(slides).toHaveLength(2);
+      expect(slides[0].kind).toBe('material');
+      expect(slides[0].body).toContain(`asset://${assetId}`);
+      expect(slides[1].kind).toBe('quiz');
+      expect(slides[1].body).toContain(`asset://${assetId}`);
+
+      const questions = parseQuiz(materialDoc);
+      expect(questions).toHaveLength(1);
+      expect(questions[0].questionMarkdown).toContain(`asset://${assetId}`);
+    });
   });
 });

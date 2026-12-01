@@ -21,14 +21,14 @@ Panduan kerja agen untuk **EduPlanner** (PWA ruang kerja guru *offline-first* be
 - **Triage Label:** `ready-for-agent`
 - **Active Milestone:** `Offline Local Image Assets` (`40f85bda-da69-4071-9fd2-f9c530ac4eac`)
 
-Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (saat ini: **`ENI-99`**), lalu sinkronkan detailnya dari Linear via `get_issue`.
+Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (saat ini: **`ENI-100`**), lalu sinkronkan detailnya dari Linear via `get_issue`.
 
 ### Active Milestone Queue — Offline Local Image Assets
 
 | Issue | Title | Status | Blocked by |
 | --- | --- | --- | --- |
-| `ENI-99` | Local Image Asset store, client optimizer, and `asset://<uuid>` Markdown rendering | Backlog *(next)* | — |
-| `ENI-100` | Insert Local Image Assets in Material editor via picker, drag-and-drop, and `Ctrl+V` paste | Backlog | `ENI-99` |
+| `ENI-99` | Local Image Asset store, client optimizer, and `asset://<uuid>` Markdown rendering | Done | — |
+| `ENI-100` | Insert Local Image Assets in Material editor via picker, drag-and-drop, and `Ctrl+V` paste | Backlog *(next)* | `ENI-99` |
 | `ENI-101` | Automatic orphan sweep for unused Local Image Assets on save, delete, and expired drafts | Backlog | `ENI-99` |
 | `ENI-102` | Insert Local Image Assets in Journal and Evaluation editors | Backlog | `ENI-100` |
 | `ENI-103` | Backup & Restore JSON v3 support for Local Image Assets | Backlog | `ENI-99`, `ENI-101` |

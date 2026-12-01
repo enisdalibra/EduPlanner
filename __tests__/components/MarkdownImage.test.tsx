@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -8,6 +8,7 @@ import {
   MarkdownImage,
   parseImageAlt,
 } from '@/components/ui/MarkdownImage';
+import { db } from '@/db/database';
 import { preprocessMarkdown } from '@/lib/preprocessMarkdown';
 import { useUiStore } from '@/store/uiStore';
 
@@ -25,6 +26,9 @@ describe('MarkdownImage security policy', () => {
 
   it('classifies local, external HTTPS, and unsafe sources', () => {
     expect(getImageSourcePolicy('/images/local.png', 'https://school.test')).toBe('local');
+    expect(getImageSourcePolicy('asset://550e8400-e29b-41d4-a716-446655440000', 'https://school.test')).toBe('local');
+    expect(getImageSourcePolicy('asset://', 'https://school.test')).toBe('blocked');
+    expect(getImageSourcePolicy('asset://../bad', 'https://school.test')).toBe('blocked');
     expect(getImageSourcePolicy('data:image/png;base64,AA==', 'https://school.test')).toBe('local');
     expect(getImageSourcePolicy('blob:https://school.test/id', 'https://school.test')).toBe('local');
     expect(getImageSourcePolicy('https://images.example/photo.png', 'https://school.test')).toBe('remote');
@@ -211,5 +215,96 @@ describe('MarkdownImage rendering pipeline (integration)', () => {
     fireEvent.click(screen.getByRole('button', { name: /muat gambar eksternal/i }));
     expect(screen.getByRole('img', { name: 'Foto' })).toHaveAttribute('src', url);
     unmount();
+  });
+});
+
+describe('MarkdownImage local asset://<uuid> lifecycle', () => {
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+
+  beforeEach(async () => {
+    useUiStore.setState({ language: 'id' });
+    await db.mediaAssets.clear();
+  });
+
+  afterEach(async () => {
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    vi.restoreAllMocks();
+    await db.mediaAssets.clear();
+  });
+
+  it('resolves asset://<uuid> from IndexedDB offline without external gate and revokes ObjectURL on change/unmount', async () => {
+    const id1 = '550e8400-e29b-41d4-a716-446655440001';
+    const id2 = '550e8400-e29b-41d4-a716-446655440002';
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    await db.mediaAssets.bulkAdd([
+      {
+        id: id1,
+        mimeType: 'image/png',
+        width: 400,
+        height: 300,
+        sizeBytes: pngBytes.length,
+        blob: new Blob([pngBytes], { type: 'image/png' }),
+        createdAt: new Date(),
+      },
+      {
+        id: id2,
+        mimeType: 'image/png',
+        width: 400,
+        height: 300,
+        sizeBytes: pngBytes.length,
+        blob: new Blob([pngBytes], { type: 'image/png' }),
+        createdAt: new Date(),
+      },
+    ]);
+
+    let counter = 0;
+    const createObjectURL = vi.fn(() => `blob:local-asset-${++counter}`);
+    const revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+
+    const { rerender, unmount } = render(
+      <MarkdownImage src={`asset://${id1}`} alt="Diagram Lokal 1" />,
+    );
+
+    expect(screen.queryByRole('button', { name: /muat gambar eksternal/i })).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Diagram Lokal 1' })).toHaveAttribute(
+        'src',
+        'blob:local-asset-1',
+      );
+    });
+
+    rerender(<MarkdownImage src={`asset://${id2}`} alt="Diagram Lokal 2" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Diagram Lokal 2' })).toHaveAttribute(
+        'src',
+        'blob:local-asset-2',
+      );
+    });
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:local-asset-1');
+
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:local-asset-2');
+  });
+
+  it('shows a safe missing-image indicator when asset://<uuid> does not exist in IndexedDB', async () => {
+    const createObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL;
+
+    const missingUri = 'asset://550e8400-e29b-41d4-a716-446655449999';
+    render(<MarkdownImage src={missingUri} alt="Diagram Hilang" />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/gambar lokal tidak ditemukan/i);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(missingUri);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 });

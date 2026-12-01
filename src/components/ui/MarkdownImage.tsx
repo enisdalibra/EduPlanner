@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Icon } from "@/components/ui/icon";
+import { isAssetUri, parseAssetUri } from "@/lib/localImageAsset";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
+import { getLocalImageAsset } from "@/services/MediaAssetService";
 
 // ─── Alt-text Layout Parser ────────────────────────────────────────────────────
 //
@@ -70,6 +73,7 @@ export function getImageSourcePolicy(
   pageOrigin = globalThis.location?.origin ?? 'https://eduplanner.invalid',
 ): ImageSourcePolicy {
   const value = src.trim();
+  if (isAssetUri(value)) return 'local';
   if (/^data:image\//i.test(value) || /^blob:/i.test(value)) return 'local';
 
   try {
@@ -102,6 +106,11 @@ export interface MarkdownImageProps {
  * Usage in react-markdown:
  *   components={{ img: (props) => <MarkdownImage {...props} isDark={isDark} presentationMode /> }}
  */
+type LocalAssetState =
+  | { assetId: string; status: 'loading' }
+  | { assetId: string; status: 'ready'; objectUrl: string }
+  | { assetId: string; status: 'missing' };
+
 export function MarkdownImage({
   src,
   alt,
@@ -111,6 +120,42 @@ export function MarkdownImage({
   const { t } = useTranslation();
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [allowedRemoteSrc, setAllowedRemoteSrc] = useState<string | null>(null);
+  const [localAsset, setLocalAsset] = useState<LocalAssetState | null>(null);
+
+  const trimmedSrc = src?.trim() ?? '';
+  const assetId = trimmedSrc ? parseAssetUri(trimmedSrc) : null;
+
+  useEffect(() => {
+    if (!assetId) return;
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+
+    setLocalAsset({ assetId, status: 'loading' });
+
+    getLocalImageAsset(assetId)
+      .then((asset) => {
+        if (cancelled) return;
+        if (!asset?.blob) {
+          setLocalAsset({ assetId, status: 'missing' });
+          return;
+        }
+        createdUrl = URL.createObjectURL(asset.blob);
+        setLocalAsset({ assetId, status: 'ready', objectUrl: createdUrl });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLocalAsset({ assetId, status: 'missing' });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [assetId]);
 
   if (!src) return null;
 
@@ -118,6 +163,13 @@ export function MarkdownImage({
   const sourcePolicy = getImageSourcePolicy(src);
   const remoteAllowed = sourcePolicy !== 'remote' || allowedRemoteSrc === src;
   const broken = brokenSrc === src;
+  const activeLocalAsset: LocalAssetState | null = assetId
+    ? localAsset?.assetId === assetId
+      ? localAsset
+      : { assetId, status: 'loading' }
+    : null;
+  const resolvedImgSrc =
+    activeLocalAsset?.status === 'ready' ? activeLocalAsset.objectUrl : src;
 
   // ── Float / centering styles ───────────────────────────────────────────────
   // Default width for float images when none is specified
@@ -195,17 +247,36 @@ export function MarkdownImage({
             {t('securityImages.loadExternal')}
           </button>
         </div>
-      ) : broken ? (
-        <div className={cn(
-          "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
-          brokenBg
-        )}>
-          <span className="material-symbols-rounded text-lg leading-none">broken_image</span>
-          <span className="break-all text-xs">Gambar tidak dapat dimuat: {src}</span>
+      ) : activeLocalAsset?.status === 'loading' ? (
+        <div
+          role="status"
+          className={cn(
+            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
+            brokenBg
+          )}
+        >
+          <span className="text-xs">{t('securityImages.loadingLocal')}</span>
+        </div>
+      ) : activeLocalAsset?.status === 'missing' || broken ? (
+        <div
+          role="alert"
+          className={cn(
+            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
+            brokenBg
+          )}
+        >
+          <Icon name="broken_image" className="text-lg leading-none" />
+          <span className="break-all text-xs">
+            {t(
+              activeLocalAsset?.status === 'missing'
+                ? 'securityImages.missingLocal'
+                : 'securityImages.loadFailed',
+            )}: {src}
+          </span>
         </div>
       ) : (
         <img
-          src={src}
+          src={resolvedImgSrc}
           alt={caption || ''}
           className={cn(
             "w-full rounded-xl object-contain shadow-md",

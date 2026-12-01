@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 
-export const CURRENT_DATABASE_VERSION = 10;
+export const CURRENT_DATABASE_VERSION = 11;
 export const DEFAULT_DATABASE_NAME = 'EduPlannerDB';
 
 export interface Profile {
@@ -131,6 +131,18 @@ export interface StudentNote {
   createdAt: Date;
 }
 
+export type LocalImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
+
+export interface LocalImageAsset {
+  id: string;
+  mimeType: LocalImageMime;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  blob: Blob;
+  createdAt: Date;
+}
+
 export class EduPlannerDB extends Dexie {
   profile!: Table<Profile, string>;
   subjects!: Table<Subject, string>;
@@ -145,6 +157,7 @@ export class EduPlannerDB extends Dexie {
   teachingSessions!: Table<TeachingSession, string>;
   studentNotes!: Table<StudentNote, string>;
   schedules!: Table<Schedule, string>;
+  mediaAssets!: Table<LocalImageAsset, string>;
 
   constructor(databaseName = DEFAULT_DATABASE_NAME) {
     super(databaseName);
@@ -259,7 +272,7 @@ export class EduPlannerDB extends Dexie {
     });
 
     // Version 10: a subject can be directly assigned to multiple classes (many-to-many).
-    this.version(CURRENT_DATABASE_VERSION).stores({
+    this.version(10).stores({
       subjects: 'id, name, *classIds',
     }).upgrade(async (transaction) => {
       const enrollments = await transaction.table('classEnrollments').toArray() as ClassEnrollment[];
@@ -282,6 +295,11 @@ export class EduPlannerDB extends Dexie {
           subject.classIds = [...inferredClassIds];
         }
       });
+    });
+
+    // Version 11: binary-separated Local Image Assets stored in IndexedDB (ADR-0003).
+    this.version(CURRENT_DATABASE_VERSION).stores({
+      mediaAssets: 'id, createdAt',
     });
   }
 }
