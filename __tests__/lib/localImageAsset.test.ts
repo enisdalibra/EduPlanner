@@ -58,12 +58,14 @@ describe('localImageAsset', () => {
       const id4 = '550e8400-e29b-41d4-a716-446655440004';
       const id5 = '550e8400-e29b-41d4-a716-446655440005';
       const id6 = '550e8400-e29b-41d4-a716-446655440006';
+      const id7 = '550e8400-e29b-41d4-a716-446655440007';
 
       const markdown = [
         `![Diagram Sel](asset://${id1})`,
         `![kiri|40%|Caption](asset://${id2} "Judul Gambar")`,
         `![](<asset://${id3}>)`,
         `[![fig \\[1\\]](asset://${id4})](https://example.com)`,
+        `![Diagram [1] dan [2]](asset://${id7})`,
         `![[asset://${id5}]]`,
         `![[ asset://${id6} | kanan | 300px | Keterangan ]]`,
         // Duplicate reference in different syntax should be deduplicated
@@ -71,7 +73,7 @@ describe('localImageAsset', () => {
       ].join('\n\n');
 
       const refs = extractAssetReferences(markdown);
-      expect(refs).toEqual(new Set([id1, id2, id3, id4, id5, id6]));
+      expect(refs).toEqual(new Set([id1, id2, id3, id4, id5, id6, id7]));
     });
 
     it('ignores invalid references, non-image links, external URLs, and fenced code blocks', () => {

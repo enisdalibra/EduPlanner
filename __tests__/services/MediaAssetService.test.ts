@@ -4,10 +4,11 @@ import { EduPlannerDB } from '@/db/database';
 import {
   deleteLocalImageAsset,
   deleteLocalImageAssets,
-  deleteUnreferencedLocalImageAssets,
+  deleteUnreferencedAssetsInTransaction,
   getLocalImageAsset,
   ORPHAN_DRAFT_GRACE_PERIOD_MS,
   saveLocalImageAsset,
+  scheduleExpiredOrphanAssetsSweep,
   sweepExpiredOrphanAssets,
 } from '@/services/MediaAssetService';
 
@@ -115,9 +116,11 @@ describe('MediaAssetService', () => {
       },
     ]);
 
-    const deleted = await deleteUnreferencedLocalImageAssets(
-      ['asset-orphan', 'asset-md-ref', 'asset-obsidian-ref'],
-      database,
+    const deleted = await database.transaction('rw', [database.notes, database.mediaAssets], () =>
+      deleteUnreferencedAssetsInTransaction(
+        ['asset-orphan', 'asset-md-ref', 'asset-obsidian-ref'],
+        database,
+      ),
     );
 
     expect(deleted).toEqual(['asset-orphan']);
@@ -175,5 +178,62 @@ describe('MediaAssetService', () => {
     await expect(sweepExpiredOrphanAssets({ database, gracePeriodMs: -1 })).rejects.toThrow(RangeError);
     await expect(sweepExpiredOrphanAssets({ database, now: Number.NaN })).rejects.toThrow(RangeError);
     database.close();
+  });
+
+  it('schedules startup background sweep via requestIdleCallback, cancels on cleanup, and catches errors', async () => {
+    const originalRequestIdle = window.requestIdleCallback;
+    const originalCancelIdle = window.cancelIdleCallback;
+    let queuedCallback: IdleRequestCallback | null = null;
+    const cancelSpy = vi.fn();
+
+    window.requestIdleCallback = vi.fn((cb: IdleRequestCallback) => {
+      queuedCallback = cb;
+      return 42;
+    });
+    window.cancelIdleCallback = cancelSpy;
+
+    try {
+      const sweepSpy = vi.fn().mockResolvedValue([]);
+      const cancel = scheduleExpiredOrphanAssetsSweep(sweepSpy);
+      expect(window.requestIdleCallback).toHaveBeenCalledTimes(1);
+      cancel();
+      expect(cancelSpy).toHaveBeenCalledWith(42);
+      // Even if callback fires after cancellation, it must be ignored
+      queuedCallback?.({ didTimeout: false, timeRemaining: () => 50 });
+      expect(sweepSpy).not.toHaveBeenCalled();
+
+      // Error handling when sweep rejects
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const failingSweep = vi.fn().mockRejectedValue(new Error('IDB unavailable'));
+      scheduleExpiredOrphanAssetsSweep(failingSweep);
+      queuedCallback?.({ didTimeout: false, timeRemaining: () => 50 });
+      await Promise.resolve();
+      expect(failingSweep).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.requestIdleCallback = originalRequestIdle;
+      window.cancelIdleCallback = originalCancelIdle;
+    }
+  });
+
+  it('falls back to setTimeout when requestIdleCallback is unavailable', () => {
+    vi.useFakeTimers();
+    const originalRequestIdle = window.requestIdleCallback;
+    window.requestIdleCallback = undefined as unknown as typeof window.requestIdleCallback;
+
+    try {
+      const sweepSpy = vi.fn().mockResolvedValue([]);
+      const cancel = scheduleExpiredOrphanAssetsSweep(sweepSpy);
+      cancel();
+      vi.advanceTimersByTime(2000);
+      expect(sweepSpy).not.toHaveBeenCalled();
+
+      scheduleExpiredOrphanAssetsSweep(sweepSpy);
+      vi.advanceTimersByTime(1500);
+      expect(sweepSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.requestIdleCallback = originalRequestIdle;
+      vi.useRealTimers();
+    }
   });
 });

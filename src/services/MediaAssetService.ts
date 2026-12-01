@@ -70,7 +70,7 @@ export async function deleteLocalImageAssets(
   });
 }
 
-export function collectReferencedAssetIds(notes: readonly Pick<Note, 'content'>[]): Set<string> {
+function collectReferencedAssetIds(notes: readonly Pick<Note, 'content'>[]): Set<string> {
   const referenced = new Set<string>();
   for (const note of notes) {
     for (const id of extractAssetReferences(note.content)) {
@@ -99,22 +99,6 @@ export async function deleteUnreferencedAssetsInTransaction(
     await database.mediaAssets.bulkDelete(orphanIds);
   }
   return orphanIds;
-}
-
-/**
- * Atomically deletes the subset of `candidateIds` that are no longer referenced
- * by any note in `database.notes`.
- */
-export async function deleteUnreferencedLocalImageAssets(
-  candidateIds: Iterable<string>,
-  database: EduPlannerDB = db,
-): Promise<string[]> {
-  const uniqueCandidates = [...new Set(candidateIds)].filter(Boolean);
-  if (uniqueCandidates.length === 0) return [];
-
-  return database.transaction('rw', [database.notes, database.mediaAssets], async () => {
-    return deleteUnreferencedAssetsInTransaction(uniqueCandidates, database);
-  });
 }
 
 /**
@@ -153,14 +137,36 @@ export async function sweepExpiredOrphanAssets(
       return [];
     }
 
-    const notes = await database.notes.toArray();
-    const referencedIds = collectReferencedAssetIds(notes);
-    const orphanIds = expiredIds.filter((id) => !referencedIds.has(id));
-
-    if (orphanIds.length > 0) {
-      await database.mediaAssets.bulkDelete(orphanIds);
-    }
-
-    return orphanIds;
+    return deleteUnreferencedAssetsInTransaction(expiredIds, database);
   });
+}
+
+/**
+ * Schedules a non-blocking background sweep of expired orphan Local Image Assets
+ * when the app starts. Returns a cleanup function suitable for `useEffect`.
+ */
+export function scheduleExpiredOrphanAssetsSweep(
+  runSweep: () => Promise<unknown> = () => sweepExpiredOrphanAssets(),
+): () => void {
+  let cancelled = false;
+  const execute = () => {
+    if (cancelled) return;
+    void runSweep().catch((err) => {
+      console.warn('[MediaAssetService] Background orphan sweep failed:', err);
+    });
+  };
+
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    const idleId = window.requestIdleCallback(execute, { timeout: 5000 });
+    return () => {
+      cancelled = true;
+      window.cancelIdleCallback(idleId);
+    };
+  }
+
+  const timerId = globalThis.setTimeout(execute, 1500);
+  return () => {
+    cancelled = true;
+    globalThis.clearTimeout(timerId);
+  };
 }

@@ -2,6 +2,8 @@ import { db, type Class, type ClassEnrollment } from '@/db/database';
 import { validateClass, validateClassEnrollment, ValidationError } from '@/lib/validation';
 import { DomainNotFoundError } from '@/lib/domainErrors';
 import { assertClassWritable } from '@/lib/classAccess';
+import { extractAssetReferences } from '@/lib/localImageAsset';
+import { deleteUnreferencedAssetsInTransaction } from '@/services/MediaAssetService';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -161,7 +163,7 @@ export async function promoteStudents(input: {
 export async function deleteClass(id: string) {
   await db.transaction(
     'rw',
-    [db.classes, db.classEnrollments, db.attendances, db.grades, db.notes, db.tasks, db.teachingSessions, db.schedules, db.subjects],
+    [db.classes, db.classEnrollments, db.attendances, db.grades, db.notes, db.tasks, db.teachingSessions, db.schedules, db.subjects, db.mediaAssets],
     async () => {
       if (!(await db.classes.get(id))) throw new DomainNotFoundError('Class', id);
       await db.attendances.where('classId').equals(id).delete();
@@ -170,7 +172,12 @@ export async function deleteClass(id: string) {
         note.classIds = note.classIds?.filter((classId) => classId !== id);
         note.taughtClassIds = note.taughtClassIds?.filter((classId) => classId !== id);
       });
+      const classNotes = await db.notes.where('classId').equals(id).toArray();
+      const candidateAssetIds = classNotes.flatMap((note) => [...extractAssetReferences(note.content)]);
       await db.notes.where('classId').equals(id).delete();
+      if (candidateAssetIds.length > 0) {
+        await deleteUnreferencedAssetsInTransaction(candidateAssetIds, db);
+      }
       await db.subjects.where('classIds').equals(id).modify((subject) => {
         subject.classIds = subject.classIds?.filter((classId) => classId !== id);
       });

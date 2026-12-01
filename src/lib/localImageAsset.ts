@@ -23,7 +23,7 @@ export const IMAGE_LAYOUT_KEYWORDS: ReadonlySet<string> = new Set([
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_LOCAL_IMAGE_MIMES);
 const ASSET_URI_RE = /^asset:\/\/([a-zA-Z0-9_-]+)$/i;
 const MARKDOWN_IMAGE_RE =
-  /!\[(?:\\.|[^\]\\])*\]\(\s*(?:<([^<>\r\n]+)>|([^\s()]+))(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)/g;
+  /!\[(?:\\.|\[(?:\\.|[^[\]\\])*\]|[^[\]\\])*\]\(\s*(?:<([^<>\r\n]+)>|([^\s()]+))(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)/g;
 const OBSIDIAN_IMAGE_RE = /!\[\[([^\]\r\n]+)\]\]/g;
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;

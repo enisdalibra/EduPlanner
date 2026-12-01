@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db, type LocalImageAsset } from '@/db/database';
+import { deleteClass } from '@/features/classes/api';
 import { createNote, deleteNote, updateNote } from '@/features/notes/api';
 import {
   getLocalImageAsset,
@@ -119,5 +120,28 @@ describe('Local Image Asset automatic orphan sweep integration', () => {
     expect(await getLocalImageAsset('draft-over-24h')).toBeUndefined();
     expect(await getLocalImageAsset('draft-under-24h')).toBeDefined();
     expect(await getLocalImageAsset('saved-over-24h')).toBeDefined();
+  });
+
+  it('cleans up exclusive Local Image Assets when deleteClass cascades class-owned notes', async () => {
+    await db.classes.add({ id: 'class-1', name: 'X-A', academicPeriodId: 'period-test' });
+    await seedAsset('asset-class-only');
+    await seedAsset('asset-shared-with-material');
+
+    await createNote(
+      'Jurnal Kelas',
+      '![Exclusive](asset://asset-class-only)\n![Shared](asset://asset-shared-with-material)',
+      'guru',
+      'class-1',
+    );
+    await createNote(
+      'Materi Umum',
+      '![Shared](asset://asset-shared-with-material)',
+      'materi',
+    );
+
+    await deleteClass('class-1');
+
+    expect(await getLocalImageAsset('asset-class-only')).toBeUndefined();
+    expect(await getLocalImageAsset('asset-shared-with-material')).toBeDefined();
   });
 });
