@@ -21,11 +21,18 @@ const LazyVisualEditorPane = React.lazy(() => import('./VisualEditorPane'));
 
 export type DocumentEditorMode = 'visual' | 'markdown' | 'preview';
 
+export function getStickyChromeBarClass(isDark: boolean): string {
+  return cn(
+    'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b backdrop-blur-sm',
+    isDark
+      ? 'bg-gray-900/95 border-white/10'
+      : 'bg-gray-50/95 border-gray-200',
+  );
+}
+
 export interface DocumentEditorHandle {
   insertMarkdown: (snippet: string) => void;
   focus: () => void;
-  getMode: () => DocumentEditorMode;
-  setMode: (mode: DocumentEditorMode) => void;
 }
 
 export interface DocumentEditorProps {
@@ -138,10 +145,6 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
             activeTextareaRef.current?.focus();
           }
         },
-        getMode() {
-          return activeMode;
-        },
-        setMode,
       }),
       [activeMode, activeTextareaRef, onChange, setMode],
     );
@@ -203,12 +206,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
 
     const visualFallback = (
       <div className="flex flex-col flex-1 min-h-0">
-        <div
-          className={cn(
-            'sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-2 border-b',
-            isDark ? 'bg-gray-900/95 border-white/10' : 'bg-gray-50/95 border-gray-200',
-          )}
-        >
+        <div className={getStickyChromeBarClass(isDark)}>
           <span className={cn('text-xs font-medium', textMuted)}>
             {t('documentEditor.loadingEditor')}
           </span>
@@ -263,14 +261,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         ) : (
           <div className="flex flex-col flex-1 min-h-0">
             {/* Sticky UI Chrome bar for Markdown Source Mode / Preview */}
-            <div
-              className={cn(
-                'sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-2 border-b backdrop-blur-sm',
-                isDark
-                  ? 'bg-gray-900/95 border-white/10'
-                  : 'bg-gray-50/95 border-gray-200',
-              )}
-            >
+            <div className={getStickyChromeBarClass(isDark)}>
               <span className={cn('text-xs font-medium', textMuted)}>
                 {activeMode === 'markdown'
                   ? t('documentEditor.markdownSourceHint')
@@ -333,7 +324,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
             role="status"
             aria-live="polite"
             className={cn(
-              'pointer-events-none absolute inset-x-6 bottom-6 z-20 flex items-center justify-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-xs font-medium shadow-sm backdrop-blur-sm',
+              'pointer-events-none absolute inset-x-6 bottom-6 z-10 flex items-center justify-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-xs font-medium shadow-sm backdrop-blur-sm',
               isDark
                 ? 'bg-gray-900/95 text-primary'
                 : 'bg-white/95 text-primary',

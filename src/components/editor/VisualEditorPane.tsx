@@ -11,6 +11,7 @@ import {
   tipTapDocToMarkdown,
   type TipTapDoc,
 } from './markdownSerializer';
+import { getStickyChromeBarClass } from './DocumentEditor';
 import { useTranslation } from '@/hooks/useTranslation';
 import { extractClipboardImageFiles, hasFileDrag } from '@/lib/noteImageInsertion';
 import { cn } from '@/lib/utils';
@@ -31,7 +32,6 @@ export interface VisualEditorPaneProps {
   contentMaxWidthClassName?: string;
   onPasteImageFiles?: (files: File[]) => void;
   modeSwitcher: React.ReactNode;
-  toolbarBarClassName?: string;
 }
 
 const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProps>(
@@ -47,7 +47,6 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       contentMaxWidthClassName = 'max-w-4xl',
       onPasteImageFiles,
       modeSwitcher,
-      toolbarBarClassName,
     },
     ref,
   ) {
@@ -92,12 +91,8 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       [placeholder],
     );
 
-    const editor = useEditor({
-      extensions,
-      content: initialContent,
-      editable: !disabled,
-      autofocus: autoFocus ? 'end' : false,
-      editorProps: {
+    const editorProps = useMemo(
+      () => ({
         attributes: {
           id: editorAreaId,
           role: 'textbox',
@@ -110,7 +105,7 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
             minHeightClassName,
           ),
         },
-        handlePaste: (_view, event) => {
+        handlePaste: (_view: unknown, event: ClipboardEvent) => {
           const handler = onPasteImageFilesRef.current;
           if (!handler) return false;
           const imageFiles = extractClipboardImageFiles(event.clipboardData);
@@ -119,14 +114,23 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
           handler(imageFiles);
           return true;
         },
-        handleDrop: (_view, event) => {
+        handleDrop: (_view: unknown, event: DragEvent) => {
           if (hasFileDrag(event.dataTransfer)) {
             // Let the outer DocumentEditor dropzone handle Local Image Asset files
             return true;
           }
           return false;
         },
-      },
+      }),
+      [editorAreaId, isDark, minHeightClassName, t],
+    );
+
+    const editor = useEditor({
+      extensions,
+      content: initialContent,
+      editable: !disabled,
+      autofocus: autoFocus ? 'end' : false,
+      editorProps,
       onUpdate: ({ editor: activeEditor }) => {
         const serialized = tipTapDocToMarkdown(activeEditor.getJSON() as TipTapDoc);
         if (serialized !== lastSerializedRef.current) {
@@ -143,26 +147,11 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       }
     }, [editor, disabled]);
 
-    // Sync theme classes on the ProseMirror root when theme toggles
+    // Sync theme/locale attributes on the ProseMirror root while preserving handlePaste & handleDrop
     useEffect(() => {
       if (!editor) return;
-      editor.setOptions({
-        editorProps: {
-          attributes: {
-            id: editorAreaId,
-            role: 'textbox',
-            'aria-multiline': 'true',
-            'aria-label': t('documentEditor.visualEditorLabel'),
-            class: cn(
-              'tiptap outline-none focus:outline-none',
-              'prose md:prose-lg max-w-none',
-              isDark && 'prose-invert',
-              minHeightClassName,
-            ),
-          },
-        },
-      });
-    }, [editor, editorAreaId, isDark, minHeightClassName, t]);
+      editor.setOptions({ editorProps });
+    }, [editor, editorProps]);
 
     // Sync external Markdown updates (initial async DB load, template insertion, etc.)
     useEffect(() => {
@@ -191,15 +180,7 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
     return (
       <div className="flex flex-col flex-1 min-h-0">
         {/* Sticky UI Chrome bar: Formatting Toolbar + Mode Switcher */}
-        <div
-          className={cn(
-            'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b backdrop-blur-sm',
-            isDark
-              ? 'bg-gray-900/95 border-white/10'
-              : 'bg-gray-50/95 border-gray-200',
-            toolbarBarClassName,
-          )}
-        >
+        <div className={getStickyChromeBarClass(isDark)}>
           <FormattingToolbar
             editor={editor}
             isDark={isDark}

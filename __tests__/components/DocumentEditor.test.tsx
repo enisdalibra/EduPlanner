@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DocumentEditor,
   type DocumentEditorHandle,
@@ -9,9 +9,11 @@ import {
 function ControlledEditor({
   initialValue = '',
   onHandle,
+  onPasteImageFiles,
 }: {
   initialValue?: string;
   onHandle?: (handle: DocumentEditorHandle | null) => void;
+  onPasteImageFiles?: (files: File[]) => void;
 }) {
   const [value, setValue] = useState(initialValue);
   const editorRef = useRef<DocumentEditorHandle>(null);
@@ -29,6 +31,7 @@ function ControlledEditor({
         value={value}
         onChange={setValue}
         placeholder="Tulis materi..."
+        onPasteImageFiles={onPasteImageFiles}
       />
       <output data-testid="markdown-output">{value}</output>
     </div>
@@ -180,5 +183,56 @@ describe('DocumentEditor', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Pratinjau' }));
     expect(screen.getByText('Pratinjau kosong...')).toBeInTheDocument();
+  });
+
+  it('forwards Ctrl+V image paste in Visual Mode to onPasteImageFiles without wiping handlePaste', async () => {
+    const onPasteImageFiles = vi.fn();
+    render(<ControlledEditor initialValue="Paragraf visual" onPasteImageFiles={onPasteImageFiles} />);
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    const visualTextbox = screen.getByRole('textbox', { name: /Visual Mode/i });
+
+    const imageFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'diagram.png', {
+      type: 'image/png',
+    });
+    const pasteEvent = createEvent.paste(visualTextbox, {
+      clipboardData: {
+        getData: () => '',
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => imageFile }],
+        files: [imageFile],
+      },
+    });
+    fireEvent(visualTextbox, pasteEvent);
+
+    expect(pasteEvent.defaultPrevented).toBe(true);
+    expect(onPasteImageFiles).toHaveBeenCalledTimes(1);
+    expect(onPasteImageFiles).toHaveBeenCalledWith([imageFile]);
+  });
+
+  it('supports Ordered List and Redo controls in Formatting Toolbar', async () => {
+    render(<ControlledEditor initialValue="Langkah pertama" />);
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    const orderedBtn = screen.getByRole('button', { name: /Daftar Bernomor/i });
+    fireEvent.click(orderedBtn);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('1. Langkah pertama');
+    });
+    expect(orderedBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const undoBtn = screen.getByRole('button', { name: /Urungkan/i });
+    fireEvent.click(undoBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('Langkah pertama');
+    });
+
+    const redoBtn = screen.getByRole('button', { name: /Ulangi/i });
+    expect(redoBtn).toHaveAttribute('aria-disabled', 'false');
+    fireEvent.click(redoBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('1. Langkah pertama');
+    });
   });
 });

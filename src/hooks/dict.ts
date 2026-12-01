@@ -374,7 +374,7 @@ export const dict = {
       inlineCode: "Kode Inline (Ctrl+E)",
       bulletList: "Daftar Poin",
       orderedList: "Daftar Bernomor",
-      markdownSourceHint: "Mode Sumber Markdown",
+      markdownSourceHint: "Markdown Source Mode",
       previewHint: "Pratinjau Dokumen",
       visualEditorLabel: "Area sunting Visual Mode",
       markdownEditorLabel: "Area sunting Markdown Source Mode"

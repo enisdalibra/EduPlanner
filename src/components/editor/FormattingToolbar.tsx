@@ -44,6 +44,41 @@ function getToolbarFocusables(container: HTMLElement | null): HTMLElement[] {
   );
 }
 
+interface ToolbarButtonProps {
+  label: string;
+  pressed?: boolean;
+  disabled: boolean;
+  onActivate: () => void;
+  className: string;
+  children: React.ReactNode;
+}
+
+function ToolbarButton({
+  label,
+  pressed,
+  disabled,
+  onActivate,
+  className,
+  children,
+}: ToolbarButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      aria-disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        if (!disabled) onActivate();
+      }}
+      className={className}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function FormattingToolbar({
   editor,
   isDark,
@@ -100,9 +135,14 @@ export function FormattingToolbar({
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      // Let native <select> handle Up/Down and selection keys
       const isSelect = target.tagName === 'SELECT';
-      if (isSelect && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') {
+      if (
+        isSelect &&
+        event.key !== 'ArrowLeft' &&
+        event.key !== 'ArrowRight' &&
+        event.key !== 'Home' &&
+        event.key !== 'End'
+      ) {
         return;
       }
 
@@ -153,12 +193,8 @@ export function FormattingToolbar({
     [editor, disabled],
   );
 
-  const preventSelectionLoss = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-  };
-
   const buttonBase = cn(
-    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-lg text-sm transition-colors',
+    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-full text-sm transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
     isDark
       ? 'text-white/75 hover:bg-white/10 hover:text-white aria-[pressed=true]:bg-primary/25 aria-[pressed=true]:text-primary aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-primary/50'
@@ -172,7 +208,7 @@ export function FormattingToolbar({
   );
 
   const selectCls = cn(
-    'min-h-8 rounded-lg border px-2 py-1 text-xs font-medium outline-none transition-colors',
+    'min-h-8 rounded-xl border px-2.5 py-1 text-xs font-medium outline-none transition-colors',
     'focus-visible:ring-2 focus-visible:ring-primary/60',
     isDark
       ? 'bg-gray-900 border-white/15 text-white/90 hover:border-white/25'
@@ -198,32 +234,22 @@ export function FormattingToolbar({
     >
       {/* History group */}
       <div role="group" aria-label={t('documentEditor.historyGroup')} className="flex items-center gap-0.5">
-        <button
-          type="button"
-          aria-label={t('documentEditor.undo')}
-          title={t('documentEditor.undo')}
-          aria-disabled={undoDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!undoDisabled) editor?.chain().focus().undo().run();
-          }}
+        <ToolbarButton
+          label={t('documentEditor.undo')}
+          disabled={undoDisabled}
+          onActivate={() => editor?.chain().focus().undo().run()}
           className={buttonBase}
         >
           <Icon name="undo" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('documentEditor.redo')}
-          title={t('documentEditor.redo')}
-          aria-disabled={redoDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!redoDisabled) editor?.chain().focus().redo().run();
-          }}
+        </ToolbarButton>
+        <ToolbarButton
+          label={t('documentEditor.redo')}
+          disabled={redoDisabled}
+          onActivate={() => editor?.chain().focus().redo().run()}
           className={buttonBase}
         >
           <Icon name="redo" className="w-4 h-4" />
-        </button>
+        </ToolbarButton>
       </div>
 
       <span role="separator" aria-orientation="vertical" className={separatorCls} />
@@ -249,96 +275,66 @@ export function FormattingToolbar({
 
       {/* Inline formatting group */}
       <div role="group" aria-label={t('documentEditor.inlineGroup')} className="flex items-center gap-0.5">
-        <button
-          type="button"
-          aria-label={t('documentEditor.bold')}
-          title={t('documentEditor.bold')}
-          aria-pressed={snapshot.isBold}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleBold().run();
-          }}
+        <ToolbarButton
+          label={t('documentEditor.bold')}
+          pressed={snapshot.isBold}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleBold().run()}
           className={buttonBase}
         >
           <Icon name="format_bold" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('documentEditor.italic')}
-          title={t('documentEditor.italic')}
-          aria-pressed={snapshot.isItalic}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleItalic().run();
-          }}
+        </ToolbarButton>
+        <ToolbarButton
+          label={t('documentEditor.italic')}
+          pressed={snapshot.isItalic}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleItalic().run()}
           className={buttonBase}
         >
           <Icon name="format_italic" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('documentEditor.strike')}
-          title={t('documentEditor.strike')}
-          aria-pressed={snapshot.isStrike}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleStrike().run();
-          }}
+        </ToolbarButton>
+        <ToolbarButton
+          label={t('documentEditor.strike')}
+          pressed={snapshot.isStrike}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleStrike().run()}
           className={buttonBase}
         >
           <Icon name="strikethrough_s" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('documentEditor.inlineCode')}
-          title={t('documentEditor.inlineCode')}
-          aria-pressed={snapshot.isCode}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleCode().run();
-          }}
+        </ToolbarButton>
+        <ToolbarButton
+          label={t('documentEditor.inlineCode')}
+          pressed={snapshot.isCode}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleCode().run()}
           className={buttonBase}
         >
           <Icon name="code" className="w-4 h-4" />
-        </button>
+        </ToolbarButton>
       </div>
 
       <span role="separator" aria-orientation="vertical" className={separatorCls} />
 
       {/* List formatting group */}
       <div role="group" aria-label={t('documentEditor.listGroup')} className="flex items-center gap-0.5">
-        <button
-          type="button"
-          aria-label={t('documentEditor.bulletList')}
-          title={t('documentEditor.bulletList')}
-          aria-pressed={snapshot.isBulletList}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleBulletList().run();
-          }}
+        <ToolbarButton
+          label={t('documentEditor.bulletList')}
+          pressed={snapshot.isBulletList}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleBulletList().run()}
           className={buttonBase}
         >
           <Icon name="format_list_bulleted" className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={t('documentEditor.orderedList')}
-          title={t('documentEditor.orderedList')}
-          aria-pressed={snapshot.isOrderedList}
-          aria-disabled={formatDisabled}
-          onMouseDown={preventSelectionLoss}
-          onClick={() => {
-            if (!formatDisabled) editor?.chain().focus().toggleOrderedList().run();
-          }}
+        </ToolbarButton>
+        <ToolbarButton
+          label={t('documentEditor.orderedList')}
+          pressed={snapshot.isOrderedList}
+          disabled={formatDisabled}
+          onActivate={() => editor?.chain().focus().toggleOrderedList().run()}
           className={buttonBase}
         >
           <Icon name="format_list_numbered" className="w-4 h-4" />
-        </button>
+        </ToolbarButton>
       </div>
     </div>
   );
