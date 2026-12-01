@@ -2,7 +2,9 @@ import React, {
   Suspense,
   forwardRef,
   useCallback,
+  useId,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -15,6 +17,27 @@ import {
   insertMarkdownAtSelection,
 } from '@/lib/noteImageInsertion';
 import { cn } from '@/lib/utils';
+import { FormattingToolbar } from './FormattingToolbar';
+import {
+  BLOCK_MATH_TEMPLATE,
+  INLINE_MATH_TEMPLATE,
+  applyMarkdownCodeBlockAtSelection,
+  applyMarkdownHeadingAtSelection,
+  applyMarkdownInlineFormat,
+  applyMarkdownLinePrefixAtSelection,
+  buildGfmTableTemplate,
+  buildMermaidTemplate,
+  buildQuizTemplate,
+  insertMarkdownInlineAtSelection,
+  insertMarkdownLinkAtSelection,
+  type TextareaEditResult,
+} from './editorHelpers';
+import {
+  DEFAULT_TOOLBAR_SNAPSHOT,
+  type TextStyleValue,
+  type ToolbarActions,
+  type ToolbarSnapshot,
+} from './toolbarTypes';
 import type { VisualEditorPaneHandle } from './VisualEditorPane';
 
 const LazyVisualEditorPane = React.lazy(() => import('./VisualEditorPane'));
@@ -23,7 +46,7 @@ export type DocumentEditorMode = 'visual' | 'markdown' | 'preview';
 
 export function getStickyChromeBarClass(isDark: boolean): string {
   return cn(
-    'sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b backdrop-blur-sm',
+    'flex flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b backdrop-blur-sm',
     isDark
       ? 'bg-gray-900/95 border-white/10'
       : 'bg-gray-50/95 border-gray-200',
@@ -51,6 +74,11 @@ export interface DocumentEditorProps {
   previewMaxWidthClassName?: string;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   onPasteImageFiles?: (files: File[]) => void;
+  /** Shows Quiz Template item in the Insert (+) menu (Teaching Material & Evaluation editors). */
+  enableQuizTemplate?: boolean;
+  /** Optional extension hook for Local Image Asset picker inside the Image Embed dialog. */
+  onUploadLocalImage?: () => void;
+  isUploadingLocalImage?: boolean;
   isDraggingImage?: boolean;
   onDragEnter?: (event: React.DragEvent<HTMLElement>) => void;
   onDragOver?: (event: React.DragEvent<HTMLElement>) => void;
@@ -79,6 +107,9 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
       previewMaxWidthClassName = 'max-w-3xl',
       textareaRef: externalTextareaRef,
       onPasteImageFiles,
+      enableQuizTemplate = false,
+      onUploadLocalImage,
+      isUploadingLocalImage = false,
       isDraggingImage = false,
       onDragEnter,
       onDragOver,
@@ -91,9 +122,12 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     const resolvedIsDark = useIsDark();
     const isDark = isDarkProp ?? resolvedIsDark;
     const { t } = useTranslation();
+    const markdownTextareaId = useId();
 
     const [internalMode, setInternalMode] = useState<DocumentEditorMode>(defaultMode);
     const activeMode = controlledMode ?? internalMode;
+    const [markdownLinkPopoverOpen, setMarkdownLinkPopoverOpen] = useState(false);
+    const [markdownSelectedText, setMarkdownSelectedText] = useState('');
 
     const visualPaneRef = useRef<VisualEditorPaneHandle>(null);
     const internalTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -109,6 +143,35 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         onModeChange?.(nextMode);
       },
       [controlledMode, onModeChange],
+    );
+
+    const applyTextareaEdit = useCallback(
+      (editFn: (current: string, start: number, end: number) => TextareaEditResult) => {
+        const current = latestValueRef.current;
+        const textarea = activeTextareaRef.current;
+        const start = textarea?.selectionStart ?? current.length;
+        const end = textarea?.selectionEnd ?? start;
+        const next = editFn(current, start, end);
+        onChange(next.content);
+
+        requestAnimationFrame(() => {
+          const target = activeTextareaRef.current;
+          if (!target) return;
+          target.focus();
+          target.setSelectionRange(next.selectionStart, next.selectionEnd);
+        });
+      },
+      [activeTextareaRef, onChange],
+    );
+
+    const insertBlockInMarkdown = useCallback(
+      (snippet: string) => {
+        applyTextareaEdit((current, start, end) => {
+          const res = insertMarkdownAtSelection(current, snippet, start, end);
+          return { content: res.content, selectionStart: res.cursor, selectionEnd: res.cursor };
+        });
+      },
+      [applyTextareaEdit],
     );
 
     useImperativeHandle(
@@ -147,6 +210,136 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         },
       }),
       [activeMode, activeTextareaRef, onChange, setMode],
+    );
+
+    const handleMarkdownLinkPopoverOpenChange = useCallback(
+      (open: boolean) => {
+        if (open) {
+          const textarea = activeTextareaRef.current;
+          if (textarea) {
+            const selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+            setMarkdownSelectedText(selected);
+          } else {
+            setMarkdownSelectedText('');
+          }
+        }
+        setMarkdownLinkPopoverOpen(open);
+      },
+      [activeTextareaRef],
+    );
+
+    const markdownToolbarSnapshot = useMemo<ToolbarSnapshot>(
+      () => ({
+        ...DEFAULT_TOOLBAR_SNAPSHOT,
+        selectedText: markdownSelectedText,
+      }),
+      [markdownSelectedText],
+    );
+
+    const markdownToolbarActions = useMemo<ToolbarActions>(
+      () => ({
+        undo: () => {},
+        redo: () => {},
+        setTextStyle: (style: TextStyleValue) => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownHeadingAtSelection(current, style, start, end),
+          );
+        },
+        toggleBold: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownInlineFormat(current, '**', t('documentEditor.boldPlaceholder'), start, end),
+          );
+        },
+        toggleItalic: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownInlineFormat(current, '*', t('documentEditor.italicPlaceholder'), start, end),
+          );
+        },
+        toggleStrike: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownInlineFormat(current, '~~', t('documentEditor.strikePlaceholder'), start, end),
+          );
+        },
+        toggleCode: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownInlineFormat(current, '`', t('documentEditor.codePlaceholder'), start, end),
+          );
+        },
+        applyLink: (url: string, label?: string) => {
+          applyTextareaEdit((current, start, end) =>
+            insertMarkdownLinkAtSelection(current, url, label, start, end),
+          );
+        },
+        removeLink: () => {},
+        toggleBulletList: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownLinePrefixAtSelection(current, '- ', start, end),
+          );
+        },
+        toggleOrderedList: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownLinePrefixAtSelection(current, '1. ', start, end, true),
+          );
+        },
+        toggleTaskList: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownLinePrefixAtSelection(current, '- [ ] ', start, end),
+          );
+        },
+        toggleBlockquote: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownLinePrefixAtSelection(current, '> ', start, end),
+          );
+        },
+        toggleCodeBlock: () => {
+          applyTextareaEdit((current, start, end) =>
+            applyMarkdownCodeBlockAtSelection(current, start, end),
+          );
+        },
+        insertHorizontalRule: () => {
+          insertBlockInMarkdown('---');
+        },
+        insertTable: () => {
+          insertBlockInMarkdown(buildGfmTableTemplate(t));
+        },
+        addRowAfter: () => {},
+        deleteRow: () => {},
+        addColumnAfter: () => {},
+        deleteColumn: () => {},
+        deleteTable: () => {},
+        insertInlineMath: () => {
+          applyTextareaEdit((current, start, end) =>
+            insertMarkdownInlineAtSelection(current, INLINE_MATH_TEMPLATE, start, end),
+          );
+        },
+        insertBlockMath: () => {
+          insertBlockInMarkdown(BLOCK_MATH_TEMPLATE);
+        },
+        insertMermaid: () => {
+          insertBlockInMarkdown(buildMermaidTemplate(t));
+        },
+        insertImageMarkdown: (markdown: string) => {
+          insertBlockInMarkdown(markdown);
+        },
+        insertQuizTemplate: () => {
+          insertBlockInMarkdown(buildQuizTemplate(latestValueRef.current, t));
+        },
+        focusEditor: () => {
+          activeTextareaRef.current?.focus();
+        },
+      }),
+      [activeTextareaRef, applyTextareaEdit, insertBlockInMarkdown, t],
+    );
+
+    const handleMarkdownKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (disabled || activeMode !== 'markdown') return;
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          handleMarkdownLinkPopoverOpenChange(true);
+        }
+      },
+      [activeMode, disabled, handleMarkdownLinkPopoverOpenChange],
     );
 
     const handleMarkdownPaste = useCallback(
@@ -193,7 +386,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
               aria-selected={selected}
               onClick={() => setMode(m)}
               className={cn(
-                'px-3 py-1 rounded-full text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                'px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
                 selected ? tabActive : tabInactive,
               )}
             >
@@ -206,8 +399,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
 
     const visualFallback = (
       <div className="flex flex-col flex-1 min-h-0">
-        <div className={getStickyChromeBarClass(isDark)}>
-          <span className={cn('text-xs font-medium', textMuted)}>
+        <div className={cn('sticky top-0 z-10', getStickyChromeBarClass(isDark))}>
+          <span className={cn('text-xs font-medium truncate', textMuted)}>
             {t('documentEditor.loadingEditor')}
           </span>
           {modeSwitcher}
@@ -255,19 +448,37 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
               minHeightClassName={minHeightClassName}
               contentMaxWidthClassName={contentMaxWidthClassName}
               onPasteImageFiles={onPasteImageFiles}
+              enableQuizTemplate={enableQuizTemplate}
+              onUploadLocalImage={onUploadLocalImage}
+              isUploadingLocalImage={isUploadingLocalImage}
               modeSwitcher={modeSwitcher}
             />
           </Suspense>
         ) : (
-          <div className="flex flex-col flex-1 min-h-0">
+          <div className="flex flex-col flex-1 min-h-0" onKeyDown={handleMarkdownKeyDown}>
             {/* Sticky UI Chrome bar for Markdown Source Mode / Preview */}
-            <div className={getStickyChromeBarClass(isDark)}>
-              <span className={cn('text-xs font-medium', textMuted)}>
-                {activeMode === 'markdown'
-                  ? t('documentEditor.markdownSourceHint')
-                  : t('documentEditor.previewHint')}
-              </span>
-              {modeSwitcher}
+            <div className={cn('sticky top-0 z-10', getStickyChromeBarClass(isDark))}>
+              {activeMode === 'markdown' ? (
+                <FormattingToolbar
+                  snapshot={markdownToolbarSnapshot}
+                  actions={markdownToolbarActions}
+                  isDark={isDark}
+                  disabled={disabled}
+                  controlsId={markdownTextareaId}
+                  enableQuizTemplate={enableQuizTemplate}
+                  onUploadLocalImage={onUploadLocalImage}
+                  isUploadingLocalImage={isUploadingLocalImage}
+                  linkPopoverOpen={markdownLinkPopoverOpen}
+                  onLinkPopoverOpenChange={handleMarkdownLinkPopoverOpenChange}
+                />
+              ) : (
+                <span className={cn('text-xs font-medium truncate', textMuted)}>
+                  {t('documentEditor.previewHint')}
+                </span>
+              )}
+              <div className="flex items-center gap-2 ml-2 flex-none">
+                {modeSwitcher}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto">
@@ -281,6 +492,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
               >
                 {activeMode === 'markdown' ? (
                   <textarea
+                    id={markdownTextareaId}
                     ref={activeTextareaRef}
                     maxLength={maxLength}
                     value={value}

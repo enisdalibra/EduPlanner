@@ -169,6 +169,14 @@ export function MaterialEditView() {
         handleSave();
       }
       if (e.key === "Escape") {
+        if (
+          e.defaultPrevented ||
+          document.querySelector(
+            '[data-slot="dialog-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"]'
+          )
+        ) {
+          return;
+        }
         navigate("/materials");
       }
     };
@@ -375,6 +383,9 @@ export function MaterialEditView() {
         autoFocus
         textareaRef={contentRef}
         onPasteImageFiles={handlePasteImageFiles}
+        enableQuizTemplate
+        onUploadLocalImage={imageInsert.openFilePicker}
+        isUploadingLocalImage={imageInsert.isProcessing}
         isDraggingImage={imageInsert.isDraggingOver}
         onDragEnter={imageInsert.handleDragEnter}
         onDragOver={imageInsert.handleDragOver}
@@ -387,20 +398,10 @@ export function MaterialEditView() {
         "flex-none flex items-center justify-between gap-4 px-4 py-1.5 border-t backdrop-blur-sm",
         statusBg
       )}>
-        {/* Image format hint */}
-        <div className={cn("text-[10px] hidden md:flex items-center gap-1 font-mono", textMuted)}>
-          <Icon name="image" className="w-3 h-3 mr-0.5" />
-          <code className="opacity-80">![kiri|alt](url)</code>
-          <span className="opacity-50 mx-1">-</span>
-          <code className="opacity-80">![kanan|40%|alt](url)</code>
-          <span className="opacity-50 mx-1">-</span>
-          <code className="opacity-80">![[url|left]]</code>
-          <span className="opacity-50 mx-1">-</span>
-          <code className="opacity-80">$E=mc^2$</code>
-          <span className="opacity-50 mx-1">-</span>
-          <code className="opacity-80">$$x=\frac{'{'}a{'}'}{'{'}b{'}'}$$</code>
-          <span className="opacity-50 mx-1">-</span>
-          <code className="opacity-80">```mermaid</code>
+        {/* Discoverable Insert (+) hint replacing raw syntax cheat-sheet */}
+        <div className={cn("text-[11px] hidden md:flex items-center gap-1.5", textMuted)}>
+          <Icon name="add_circle" className="w-3.5 h-3.5 opacity-70" />
+          <span>{t("documentEditor.insertFooterHint")}</span>
         </div>
 
         {/* Right: shortcuts + word count */}

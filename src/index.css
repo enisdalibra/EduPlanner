@@ -397,3 +397,49 @@ dialog.mermaid-lightbox::backdrop {
   margin-bottom: 0.25rem;
 }
 
+.edu-visual-editor .tiptap table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 1rem 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+
+.edu-visual-editor .tiptap th,
+.edu-visual-editor .tiptap td {
+  border: 1px solid rgb(209 213 219 / 0.8);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  min-width: 4rem;
+}
+
+.dark .edu-visual-editor .tiptap th,
+.dark .edu-visual-editor .tiptap td {
+  border-color: rgb(255 255 255 / 0.16);
+}
+
+.edu-visual-editor .tiptap th {
+  background-color: rgb(243 244 246 / 0.8);
+  font-weight: 600;
+  text-align: left;
+}
+
+.dark .edu-visual-editor .tiptap th {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+.edu-visual-editor .tiptap .selectedCell {
+  background-color: rgb(98 70 234 / 0.12);
+}
+
+.edu-visual-editor .tiptap a {
+  color: #6246ea;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .edu-visual-editor .tiptap a {
+  color: #9b82f5;
+}
+

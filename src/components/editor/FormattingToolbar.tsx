@@ -1,47 +1,47 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import { useEditorState, type Editor } from '@tiptap/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
+import { ImageEmbedDialog } from './ImageEmbedDialog';
+import { LinkPopover } from './LinkPopover';
+import type { TextStyleValue, ToolbarActions, ToolbarSnapshot } from './toolbarTypes';
 
 export interface FormattingToolbarProps {
-  editor: Editor | null;
+  snapshot: ToolbarSnapshot;
+  actions: ToolbarActions;
   isDark: boolean;
   disabled?: boolean;
   controlsId?: string;
+  enableQuizTemplate?: boolean;
+  onUploadLocalImage?: () => void;
+  isUploadingLocalImage?: boolean;
+  linkPopoverOpen: boolean;
+  onLinkPopoverOpenChange: (open: boolean) => void;
 }
 
-type TextStyleValue = 'paragraph' | 'h1' | 'h2' | 'h3';
+type ToolbarTier = 'full' | 'medium' | 'compact';
 
-interface ToolbarEditorSnapshot {
-  canUndo: boolean;
-  canRedo: boolean;
-  textStyle: TextStyleValue;
-  isBold: boolean;
-  isItalic: boolean;
-  isStrike: boolean;
-  isCode: boolean;
-  isBulletList: boolean;
-  isOrderedList: boolean;
+const FULL_MIN_WIDTH = 640;
+const MEDIUM_MIN_WIDTH = 410;
+
+function resolveTier(width: number): ToolbarTier {
+  if (width === 0 || width >= FULL_MIN_WIDTH) return 'full';
+  if (width >= MEDIUM_MIN_WIDTH) return 'medium';
+  return 'compact';
 }
-
-const DEFAULT_SNAPSHOT: ToolbarEditorSnapshot = {
-  canUndo: false,
-  canRedo: false,
-  textStyle: 'paragraph',
-  isBold: false,
-  isItalic: false,
-  isStrike: false,
-  isCode: false,
-  isBulletList: false,
-  isOrderedList: false,
-};
 
 function getToolbarFocusables(container: HTMLElement | null): HTMLElement[] {
   if (!container) return [];
-  return Array.from(
-    container.querySelectorAll<HTMLElement>('button, select'),
-  );
+  return Array.from(container.querySelectorAll<HTMLElement>('button, select'));
 }
 
 interface ToolbarButtonProps {
@@ -50,6 +50,7 @@ interface ToolbarButtonProps {
   disabled: boolean;
   onActivate: () => void;
   className: string;
+  buttonRef?: React.Ref<HTMLButtonElement>;
   children: React.ReactNode;
 }
 
@@ -59,10 +60,12 @@ function ToolbarButton({
   disabled,
   onActivate,
   className,
+  buttonRef,
   children,
 }: ToolbarButtonProps) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
       title={label}
@@ -80,36 +83,47 @@ function ToolbarButton({
 }
 
 export function FormattingToolbar({
-  editor,
+  snapshot,
+  actions,
   isDark,
   disabled = false,
   controlsId,
+  enableQuizTemplate = false,
+  onUploadLocalImage,
+  isUploadingLocalImage = false,
+  linkPopoverOpen,
+  onLinkPopoverOpenChange,
 }: FormattingToolbarProps) {
   const { t } = useTranslation();
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const linkButtonRef = useRef<HTMLButtonElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
 
-  const snapshot = useEditorState<ToolbarEditorSnapshot>({
-    editor,
-    selector: ({ editor: current }) => {
-      if (!current) return DEFAULT_SNAPSHOT;
-      let textStyle: TextStyleValue = 'paragraph';
-      if (current.isActive('heading', { level: 1 })) textStyle = 'h1';
-      else if (current.isActive('heading', { level: 2 })) textStyle = 'h2';
-      else if (current.isActive('heading', { level: 3 })) textStyle = 'h3';
+  const [tier, setTier] = useState<ToolbarTier>('full');
+  const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
-      return {
-        canUndo: current.can().undo(),
-        canRedo: current.can().redo(),
-        textStyle,
-        isBold: current.isActive('bold'),
-        isItalic: current.isActive('italic'),
-        isStrike: current.isActive('strike'),
-        isCode: current.isActive('code'),
-        isBulletList: current.isActive('bulletList'),
-        isOrderedList: current.isActive('orderedList'),
-      };
-    },
-  }) ?? DEFAULT_SNAPSHOT;
+  // Measure available toolbar width so secondary controls collapse cleanly
+  // into the More (...) overflow menu on narrow screens and modal containers.
+  useEffect(() => {
+    const bar = toolbarRef.current;
+    if (!bar) return;
+
+    const updateTier = (width: number) => {
+      const next = resolveTier(Math.round(width));
+      setTier((prev) => (prev === next ? prev : next));
+    };
+
+    updateTier(bar.getBoundingClientRect().width);
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      updateTier(entry.contentRect.width);
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   // Roving tabindex fallback when native focusgroup is unsupported (modern-web-guidance)
   useEffect(() => {
@@ -118,8 +132,10 @@ export function FormattingToolbar({
     if ('focusGroup' in HTMLElement.prototype) return;
 
     const items = getToolbarFocusables(bar);
+    const active = document.activeElement as HTMLElement | null;
+    const activeIndex = active ? items.indexOf(active) : -1;
     items.forEach((el, index) => {
-      el.tabIndex = index === 0 ? 0 : -1;
+      el.tabIndex = index === (activeIndex >= 0 ? activeIndex : 0) ? 0 : -1;
     });
 
     const handleFocusIn = (event: FocusEvent) => {
@@ -177,24 +193,18 @@ export function FormattingToolbar({
       bar.removeEventListener('focusin', handleFocusIn);
       bar.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [tier]);
 
   const handleTextStyleChange = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
-      if (!editor || disabled) return;
-      const value = event.target.value as TextStyleValue;
-      if (value === 'paragraph') {
-        editor.chain().focus().setParagraph().run();
-      } else {
-        const level = Number.parseInt(value.slice(1), 10) as 1 | 2 | 3;
-        editor.chain().focus().setHeading({ level }).run();
-      }
+      if (disabled) return;
+      actions.setTextStyle(event.target.value as TextStyleValue);
     },
-    [editor, disabled],
+    [actions, disabled],
   );
 
   const buttonBase = cn(
-    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-full text-sm transition-colors',
+    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-full text-sm transition-colors flex-none',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
     isDark
       ? 'text-white/75 hover:bg-white/10 hover:text-white aria-[pressed=true]:bg-primary/25 aria-[pressed=true]:text-primary aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-primary/50'
@@ -202,13 +212,22 @@ export function FormattingToolbar({
     'aria-[disabled=true]:opacity-35 aria-[disabled=true]:cursor-not-allowed',
   );
 
+  const insertTriggerCls = cn(
+    'inline-flex items-center justify-center gap-1 min-h-8 px-2.5 rounded-full text-xs font-semibold transition-colors flex-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+    isDark
+      ? 'bg-primary/20 text-primary hover:bg-primary/30 border border-primary/35'
+      : 'bg-primary/10 text-primary hover:bg-primary/15 border border-primary/25',
+    disabled && 'opacity-35 cursor-not-allowed pointer-events-none',
+  );
+
   const separatorCls = cn(
-    'h-5 w-0 border-l mx-1 flex-none',
+    'h-5 w-0 border-l mx-0.5 flex-none',
     isDark ? 'border-white/15' : 'border-gray-200',
   );
 
   const selectCls = cn(
-    'min-h-8 rounded-xl border px-2.5 py-1 text-xs font-medium outline-none transition-colors',
+    'min-h-8 rounded-xl border px-2 py-1 text-xs font-medium outline-none transition-colors flex-none',
     'focus-visible:ring-2 focus-visible:ring-primary/60',
     isDark
       ? 'bg-gray-900 border-white/15 text-white/90 hover:border-white/25'
@@ -216,126 +235,493 @@ export function FormattingToolbar({
     disabled && 'opacity-40 cursor-not-allowed',
   );
 
-  const undoDisabled = disabled || !editor || !snapshot.canUndo;
-  const redoDisabled = disabled || !editor || !snapshot.canRedo;
-  const formatDisabled = disabled || !editor;
+  const undoDisabled = disabled || !snapshot.canUndo;
+  const redoDisabled = disabled || !snapshot.canRedo;
+  const formatDisabled = disabled;
+
+  const showTextStyleInline = tier !== 'compact';
+  const showSecondaryInline = tier === 'full';
+  const showLinkInline = tier !== 'compact';
+  const showBulletInline = tier !== 'compact';
+  const hasOverflow = tier !== 'full';
+
+  const linkAnchor = showLinkInline
+    ? linkButtonRef.current ?? toolbarRef.current
+    : moreButtonRef.current ?? toolbarRef.current;
 
   // Spread native focusgroup attribute without TypeScript JSX complaints
   const focusgroupAttrs = { focusgroup: 'toolbar wrap' } as Record<string, string>;
 
   return (
+    <>
+      <div
+        ref={toolbarRef}
+        role="toolbar"
+        aria-label={t('documentEditor.formattingToolbar')}
+        aria-controls={controlsId}
+        data-toolbar-tier={tier}
+        className="flex items-center gap-0.5 flex-nowrap min-w-0 flex-1 overflow-hidden"
+        {...focusgroupAttrs}
+      >
+        {/* History group */}
+        <div role="group" aria-label={t('documentEditor.historyGroup')} className="flex items-center gap-0.5 flex-none">
+          <ToolbarButton
+            label={t('documentEditor.undo')}
+            disabled={undoDisabled}
+            onActivate={actions.undo}
+            className={buttonBase}
+          >
+            <Icon name="undo" className="w-4 h-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            label={t('documentEditor.redo')}
+            disabled={redoDisabled}
+            onActivate={actions.redo}
+            className={buttonBase}
+          >
+            <Icon name="redo" className="w-4 h-4" />
+          </ToolbarButton>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" className={separatorCls} />
+
+        {/* Text Style selector group (collapses to More menu on compact width) */}
+        {showTextStyleInline && (
+          <>
+            <div role="group" aria-label={t('documentEditor.textStyleGroup')} className="flex items-center flex-none">
+              <select
+                aria-label={t('documentEditor.textStyle')}
+                title={t('documentEditor.textStyle')}
+                value={snapshot.textStyle}
+                disabled={formatDisabled}
+                onChange={handleTextStyleChange}
+                className={selectCls}
+              >
+                <option value="paragraph">{t('documentEditor.paragraph')}</option>
+                <option value="h1">{t('documentEditor.heading1')}</option>
+                <option value="h2">{t('documentEditor.heading2')}</option>
+                <option value="h3">{t('documentEditor.heading3')}</option>
+              </select>
+            </div>
+            <span role="separator" aria-orientation="vertical" className={separatorCls} />
+          </>
+        )}
+
+        {/* Inline formatting group */}
+        <div role="group" aria-label={t('documentEditor.inlineGroup')} className="flex items-center gap-0.5 flex-none">
+          <ToolbarButton
+            label={t('documentEditor.bold')}
+            pressed={snapshot.isBold}
+            disabled={formatDisabled}
+            onActivate={actions.toggleBold}
+            className={buttonBase}
+          >
+            <Icon name="format_bold" className="w-4 h-4" />
+          </ToolbarButton>
+          <ToolbarButton
+            label={t('documentEditor.italic')}
+            pressed={snapshot.isItalic}
+            disabled={formatDisabled}
+            onActivate={actions.toggleItalic}
+            className={buttonBase}
+          >
+            <Icon name="format_italic" className="w-4 h-4" />
+          </ToolbarButton>
+
+          {showSecondaryInline && (
+            <>
+              <ToolbarButton
+                label={t('documentEditor.strike')}
+                pressed={snapshot.isStrike}
+                disabled={formatDisabled}
+                onActivate={actions.toggleStrike}
+                className={buttonBase}
+              >
+                <Icon name="strikethrough_s" className="w-4 h-4" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={t('documentEditor.inlineCode')}
+                pressed={snapshot.isCode}
+                disabled={formatDisabled}
+                onActivate={actions.toggleCode}
+                className={buttonBase}
+              >
+                <Icon name="code" className="w-4 h-4" />
+              </ToolbarButton>
+            </>
+          )}
+
+          {showLinkInline && (
+            <ToolbarButton
+              buttonRef={linkButtonRef}
+              label={t('documentEditor.link')}
+              pressed={snapshot.isLink || linkPopoverOpen}
+              disabled={formatDisabled}
+              onActivate={() => onLinkPopoverOpenChange(!linkPopoverOpen)}
+              className={buttonBase}
+            >
+              <Icon name="link" className="w-4 h-4" />
+            </ToolbarButton>
+          )}
+        </div>
+
+        {/* List & block formatting group */}
+        {showBulletInline && (
+          <>
+            <span role="separator" aria-orientation="vertical" className={separatorCls} />
+            <div role="group" aria-label={t('documentEditor.listGroup')} className="flex items-center gap-0.5 flex-none">
+              <ToolbarButton
+                label={t('documentEditor.bulletList')}
+                pressed={snapshot.isBulletList}
+                disabled={formatDisabled}
+                onActivate={actions.toggleBulletList}
+                className={buttonBase}
+              >
+                <Icon name="format_list_bulleted" className="w-4 h-4" />
+              </ToolbarButton>
+
+              {showSecondaryInline && (
+                <>
+                  <ToolbarButton
+                    label={t('documentEditor.orderedList')}
+                    pressed={snapshot.isOrderedList}
+                    disabled={formatDisabled}
+                    onActivate={actions.toggleOrderedList}
+                    className={buttonBase}
+                  >
+                    <Icon name="format_list_numbered" className="w-4 h-4" />
+                  </ToolbarButton>
+                  <ToolbarButton
+                    label={t('documentEditor.taskList')}
+                    pressed={snapshot.isTaskList}
+                    disabled={formatDisabled}
+                    onActivate={actions.toggleTaskList}
+                    className={buttonBase}
+                  >
+                    <Icon name="checklist" className="w-4 h-4" />
+                  </ToolbarButton>
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        {showSecondaryInline && (
+          <>
+            <span role="separator" aria-orientation="vertical" className={separatorCls} />
+            <div role="group" aria-label={t('documentEditor.blockGroup')} className="flex items-center gap-0.5 flex-none">
+              <ToolbarButton
+                label={t('documentEditor.blockquote')}
+                pressed={snapshot.isBlockquote}
+                disabled={formatDisabled}
+                onActivate={actions.toggleBlockquote}
+                className={buttonBase}
+              >
+                <Icon name="format_quote" className="w-4 h-4" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={t('documentEditor.codeBlock')}
+                pressed={snapshot.isCodeBlock}
+                disabled={formatDisabled}
+                onActivate={actions.toggleCodeBlock}
+                className={buttonBase}
+              >
+                <Icon name="code_blocks" className="w-4 h-4" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={t('documentEditor.horizontalRule')}
+                disabled={formatDisabled}
+                onActivate={actions.insertHorizontalRule}
+                className={buttonBase}
+              >
+                <Icon name="horizontal_rule" className="w-4 h-4" />
+              </ToolbarButton>
+            </div>
+          </>
+        )}
+
+        <span role="separator" aria-orientation="vertical" className={separatorCls} />
+
+        {/* Insert (+) rich educational blocks menu */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label={t('documentEditor.insertMenu')}
+                title={t('documentEditor.insertMenu')}
+                disabled={formatDisabled}
+                onMouseDown={(event) => event.preventDefault()}
+                className={insertTriggerCls}
+              />
+            }
+          >
+            <Icon name="add" className="w-4 h-4" />
+            {tier === 'full' && <span>{t('documentEditor.insertShort')}</span>}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t('documentEditor.insertMenuTitle')}</DropdownMenuLabel>
+              <DropdownMenuItem onClick={actions.insertTable}>
+                <Icon name="table_chart" className="w-4 h-4" />
+                <span>{t('documentEditor.insertTable')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.insertInlineMath}>
+                <Icon name="functions" className="w-4 h-4" />
+                <span>{t('documentEditor.insertInlineMath')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.insertBlockMath}>
+                <Icon name="functions" className="w-4 h-4" />
+                <span>{t('documentEditor.insertBlockMath')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.insertMermaid}>
+                <Icon name="account_tree" className="w-4 h-4" />
+                <span>{t('documentEditor.insertMermaid')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setImageDialogOpen(true)}>
+                <Icon name="image" className="w-4 h-4" />
+                <span>{t('documentEditor.insertImage')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            {enableQuizTemplate && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={actions.insertQuizTemplate}>
+                  <Icon name="quiz" className="w-4 h-4" />
+                  <span>{t('documentEditor.insertQuizTemplate')}</span>
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Responsive Overflow "More (...)" menu */}
+        {hasOverflow && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  ref={moreButtonRef}
+                  type="button"
+                  aria-label={t('documentEditor.moreActions')}
+                  title={t('documentEditor.moreActions')}
+                  disabled={formatDisabled}
+                  onMouseDown={(event) => event.preventDefault()}
+                  className={buttonBase}
+                />
+              }
+            >
+              <Icon name="more_horiz" className="w-4 h-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+              {tier === 'compact' && (
+                <>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t('documentEditor.textStyleGroup')}</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => actions.setTextStyle('paragraph')}>
+                      <span>{t('documentEditor.paragraph')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => actions.setTextStyle('h1')}>
+                      <span>{t('documentEditor.heading1')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => actions.setTextStyle('h2')}>
+                      <span>{t('documentEditor.heading2')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => actions.setTextStyle('h3')}>
+                      <span>{t('documentEditor.heading3')}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('documentEditor.moreFormattingLabel')}</DropdownMenuLabel>
+                <DropdownMenuItem onClick={actions.toggleStrike}>
+                  <Icon name="strikethrough_s" className="w-4 h-4" />
+                  <span>{t('documentEditor.strike')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={actions.toggleCode}>
+                  <Icon name="code" className="w-4 h-4" />
+                  <span>{t('documentEditor.inlineCode')}</span>
+                </DropdownMenuItem>
+                {tier === 'compact' && (
+                  <DropdownMenuItem onClick={() => onLinkPopoverOpenChange(true)}>
+                    <Icon name="link" className="w-4 h-4" />
+                    <span>{t('documentEditor.link')}</span>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
+
+              <DropdownMenuSeparator />
+              {tier === 'compact' && (
+                <DropdownMenuItem onClick={actions.toggleBulletList}>
+                  <Icon name="format_list_bulleted" className="w-4 h-4" />
+                  <span>{t('documentEditor.bulletList')}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={actions.toggleOrderedList}>
+                <Icon name="format_list_numbered" className="w-4 h-4" />
+                <span>{t('documentEditor.orderedList')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.toggleTaskList}>
+                <Icon name="checklist" className="w-4 h-4" />
+                <span>{t('documentEditor.taskList')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={actions.toggleBlockquote}>
+                <Icon name="format_quote" className="w-4 h-4" />
+                <span>{t('documentEditor.blockquote')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.toggleCodeBlock}>
+                <Icon name="code_blocks" className="w-4 h-4" />
+                <span>{t('documentEditor.codeBlock')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={actions.insertHorizontalRule}>
+                <Icon name="horizontal_rule" className="w-4 h-4" />
+                <span>{t('documentEditor.horizontalRule')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+
+      {/* Controlled Link Popover (triggered by Link button, More menu, or Ctrl+K) */}
+      <LinkPopover
+        open={linkPopoverOpen}
+        onOpenChange={onLinkPopoverOpenChange}
+        anchorElement={linkAnchor}
+        initialUrl={snapshot.activeLinkHref}
+        initialLabel={snapshot.selectedText}
+        isEditingExistingLink={snapshot.isLink}
+        isDark={isDark}
+        onApply={actions.applyLink}
+        onRemove={actions.removeLink}
+      />
+
+      {/* Image Embed Dialog (URL + alt + float layout + optional Local Image Asset picker) */}
+      <ImageEmbedDialog
+        open={imageDialogOpen}
+        onOpenChange={setImageDialogOpen}
+        isDark={isDark}
+        onInsertMarkdown={actions.insertImageMarkdown}
+        onUploadLocalImage={onUploadLocalImage}
+        isUploadingLocalImage={isUploadingLocalImage}
+      />
+    </>
+  );
+}
+
+export interface TableControlsBarProps {
+  snapshot: ToolbarSnapshot;
+  actions: ToolbarActions;
+  isDark: boolean;
+  disabled?: boolean;
+}
+
+/**
+ * Clean contextual row/column controls displayed only while the cursor is
+ * inside a GFM table in Visual Mode.
+ */
+export function TableControlsBar({
+  snapshot,
+  actions,
+  isDark,
+  disabled = false,
+}: TableControlsBarProps) {
+  const { t } = useTranslation();
+
+  if (!snapshot.isInTable) return null;
+
+  const btnCls = cn(
+    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors flex-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+    'disabled:opacity-35 disabled:cursor-not-allowed',
+    isDark
+      ? 'bg-white/5 text-white/80 hover:bg-white/12 hover:text-white'
+      : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100',
+  );
+
+  const dangerBtnCls = cn(
+    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors flex-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/60',
+    'disabled:opacity-35 disabled:cursor-not-allowed',
+    isDark
+      ? 'bg-danger/15 text-danger hover:bg-danger/25'
+      : 'bg-danger/10 text-danger hover:bg-danger/15',
+  );
+
+  return (
     <div
-      ref={toolbarRef}
       role="toolbar"
-      aria-label={t('documentEditor.formattingToolbar')}
-      aria-controls={controlsId}
-      className="flex items-center gap-0.5 flex-wrap min-w-0"
-      {...focusgroupAttrs}
+      aria-label={t('documentEditor.tableControlsLabel')}
+      className={cn(
+        'flex items-center gap-1.5 overflow-x-auto px-3 sm:px-4 py-1.5 border-b text-xs',
+        isDark
+          ? 'bg-gray-900/90 border-white/10 text-white/70'
+          : 'bg-gray-50/90 border-gray-200 text-gray-600',
+      )}
     >
-      {/* History group */}
-      <div role="group" aria-label={t('documentEditor.historyGroup')} className="flex items-center gap-0.5">
-        <ToolbarButton
-          label={t('documentEditor.undo')}
-          disabled={undoDisabled}
-          onActivate={() => editor?.chain().focus().undo().run()}
-          className={buttonBase}
-        >
-          <Icon name="undo" className="w-4 h-4" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t('documentEditor.redo')}
-          disabled={redoDisabled}
-          onActivate={() => editor?.chain().focus().redo().run()}
-          className={buttonBase}
-        >
-          <Icon name="redo" className="w-4 h-4" />
-        </ToolbarButton>
-      </div>
-
-      <span role="separator" aria-orientation="vertical" className={separatorCls} />
-
-      {/* Text Style selector group */}
-      <div role="group" aria-label={t('documentEditor.textStyleGroup')} className="flex items-center">
-        <select
-          aria-label={t('documentEditor.textStyle')}
-          title={t('documentEditor.textStyle')}
-          value={snapshot.textStyle}
-          disabled={formatDisabled}
-          onChange={handleTextStyleChange}
-          className={selectCls}
-        >
-          <option value="paragraph">{t('documentEditor.paragraph')}</option>
-          <option value="h1">{t('documentEditor.heading1')}</option>
-          <option value="h2">{t('documentEditor.heading2')}</option>
-          <option value="h3">{t('documentEditor.heading3')}</option>
-        </select>
-      </div>
-
-      <span role="separator" aria-orientation="vertical" className={separatorCls} />
-
-      {/* Inline formatting group */}
-      <div role="group" aria-label={t('documentEditor.inlineGroup')} className="flex items-center gap-0.5">
-        <ToolbarButton
-          label={t('documentEditor.bold')}
-          pressed={snapshot.isBold}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleBold().run()}
-          className={buttonBase}
-        >
-          <Icon name="format_bold" className="w-4 h-4" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t('documentEditor.italic')}
-          pressed={snapshot.isItalic}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleItalic().run()}
-          className={buttonBase}
-        >
-          <Icon name="format_italic" className="w-4 h-4" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t('documentEditor.strike')}
-          pressed={snapshot.isStrike}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleStrike().run()}
-          className={buttonBase}
-        >
-          <Icon name="strikethrough_s" className="w-4 h-4" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t('documentEditor.inlineCode')}
-          pressed={snapshot.isCode}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleCode().run()}
-          className={buttonBase}
-        >
-          <Icon name="code" className="w-4 h-4" />
-        </ToolbarButton>
-      </div>
-
-      <span role="separator" aria-orientation="vertical" className={separatorCls} />
-
-      {/* List formatting group */}
-      <div role="group" aria-label={t('documentEditor.listGroup')} className="flex items-center gap-0.5">
-        <ToolbarButton
-          label={t('documentEditor.bulletList')}
-          pressed={snapshot.isBulletList}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleBulletList().run()}
-          className={buttonBase}
-        >
-          <Icon name="format_list_bulleted" className="w-4 h-4" />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t('documentEditor.orderedList')}
-          pressed={snapshot.isOrderedList}
-          disabled={formatDisabled}
-          onActivate={() => editor?.chain().focus().toggleOrderedList().run()}
-          className={buttonBase}
-        >
-          <Icon name="format_list_numbered" className="w-4 h-4" />
-        </ToolbarButton>
-      </div>
+      <span className="inline-flex items-center gap-1 font-semibold flex-none mr-1">
+        <Icon name="table_chart" className="w-3.5 h-3.5 text-primary" />
+        <span>{t('documentEditor.tableLabel')}</span>
+      </span>
+      <button
+        type="button"
+        aria-label={t('documentEditor.tableAddRow')}
+        disabled={disabled || !snapshot.canAddRow}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={actions.addRowAfter}
+        className={btnCls}
+      >
+        <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{t('documentEditor.tableAddRow')}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={t('documentEditor.tableDeleteRow')}
+        disabled={disabled || !snapshot.canDeleteRow}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={actions.deleteRow}
+        className={btnCls}
+      >
+        <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{t('documentEditor.tableDeleteRow')}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={t('documentEditor.tableAddColumn')}
+        disabled={disabled || !snapshot.canAddColumn}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={actions.addColumnAfter}
+        className={btnCls}
+      >
+        <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{t('documentEditor.tableAddColumn')}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={t('documentEditor.tableDeleteColumn')}
+        disabled={disabled || !snapshot.canDeleteColumn}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={actions.deleteColumn}
+        className={btnCls}
+      >
+        <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{t('documentEditor.tableDeleteColumn')}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={t('documentEditor.tableDelete')}
+        disabled={disabled || !snapshot.canDeleteTable}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={actions.deleteTable}
+        className={dangerBtnCls}
+      >
+        <Icon name="delete" className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{t('documentEditor.tableDelete')}</span>
+      </button>
     </div>
   );
 }

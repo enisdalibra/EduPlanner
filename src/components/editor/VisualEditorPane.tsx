@@ -1,16 +1,37 @@
-import React, { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { EduImageExtension } from './EduImageExtension';
-import { FormattingToolbar } from './FormattingToolbar';
+import { FormattingToolbar, TableControlsBar } from './FormattingToolbar';
+import {
+  BLOCK_MATH_TEMPLATE,
+  INLINE_MATH_TEMPLATE,
+  buildMermaidTemplate,
+  buildQuizTemplate,
+} from './editorHelpers';
 import {
   markdownToTipTapDoc,
   tipTapDocToMarkdown,
   type TipTapDoc,
 } from './markdownSerializer';
+import {
+  DEFAULT_TOOLBAR_SNAPSHOT,
+  type TextStyleValue,
+  type ToolbarActions,
+  type ToolbarSnapshot,
+} from './toolbarTypes';
 import { getStickyChromeBarClass } from './DocumentEditor';
 import { useTranslation } from '@/hooks/useTranslation';
 import { extractClipboardImageFiles, hasFileDrag } from '@/lib/noteImageInsertion';
@@ -31,6 +52,9 @@ export interface VisualEditorPaneProps {
   minHeightClassName?: string;
   contentMaxWidthClassName?: string;
   onPasteImageFiles?: (files: File[]) => void;
+  enableQuizTemplate?: boolean;
+  onUploadLocalImage?: () => void;
+  isUploadingLocalImage?: boolean;
   modeSwitcher: React.ReactNode;
 }
 
@@ -46,6 +70,9 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       minHeightClassName = 'min-h-[60vh]',
       contentMaxWidthClassName = 'max-w-4xl',
       onPasteImageFiles,
+      enableQuizTemplate = false,
+      onUploadLocalImage,
+      isUploadingLocalImage = false,
       modeSwitcher,
     },
     ref,
@@ -57,6 +84,8 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
     onChangeRef.current = onChange;
     const onPasteImageFilesRef = useRef(onPasteImageFiles);
     onPasteImageFilesRef.current = onPasteImageFiles;
+
+    const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
 
     const initialContent = useMemo(() => markdownToTipTapDoc(value), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -162,34 +191,217 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       }
     }, [editor, value]);
 
+    const insertMarkdown = useCallback(
+      (snippet: string) => {
+        if (!editor) return;
+        const parsed = markdownToTipTapDoc(snippet);
+        editor.chain().focus().insertContent(parsed.content).run();
+      },
+      [editor],
+    );
+
     useImperativeHandle(
       ref,
       () => ({
-        insertMarkdown(snippet: string) {
-          if (!editor) return;
-          const parsed = markdownToTipTapDoc(snippet);
-          editor.chain().focus().insertContent(parsed.content).run();
-        },
+        insertMarkdown,
         focus() {
           editor?.commands.focus();
         },
       }),
-      [editor],
+      [editor, insertMarkdown],
+    );
+
+    const snapshot =
+      useEditorState<ToolbarSnapshot>({
+        editor,
+        selector: ({ editor: current }) => {
+          if (!current) return DEFAULT_TOOLBAR_SNAPSHOT;
+          let textStyle: TextStyleValue = 'paragraph';
+          if (current.isActive('heading', { level: 1 })) textStyle = 'h1';
+          else if (current.isActive('heading', { level: 2 })) textStyle = 'h2';
+          else if (current.isActive('heading', { level: 3 })) textStyle = 'h3';
+
+          const { from, to } = current.state.selection;
+          const selectedText = from === to ? '' : current.state.doc.textBetween(from, to, ' ');
+          const linkAttrs = current.getAttributes('link');
+          const activeLinkHref = typeof linkAttrs?.href === 'string' ? linkAttrs.href : '';
+
+          return {
+            canUndo: current.can().undo(),
+            canRedo: current.can().redo(),
+            textStyle,
+            isBold: current.isActive('bold'),
+            isItalic: current.isActive('italic'),
+            isStrike: current.isActive('strike'),
+            isCode: current.isActive('code'),
+            isLink: current.isActive('link'),
+            activeLinkHref,
+            selectedText,
+            isBulletList: current.isActive('bulletList'),
+            isOrderedList: current.isActive('orderedList'),
+            isTaskList: current.isActive('taskList'),
+            isBlockquote: current.isActive('blockquote'),
+            isCodeBlock: current.isActive('codeBlock'),
+            isInTable: current.isActive('table'),
+            canAddRow: current.can().addRowAfter(),
+            canDeleteRow: current.can().deleteRow(),
+            canAddColumn: current.can().addColumnAfter(),
+            canDeleteColumn: current.can().deleteColumn(),
+            canDeleteTable: current.can().deleteTable(),
+          };
+        },
+      }) ?? DEFAULT_TOOLBAR_SNAPSHOT;
+
+    const actions = useMemo<ToolbarActions>(
+      () => ({
+        undo: () => {
+          editor?.chain().focus().undo().run();
+        },
+        redo: () => {
+          editor?.chain().focus().redo().run();
+        },
+        setTextStyle: (style: TextStyleValue) => {
+          if (!editor) return;
+          if (style === 'paragraph') {
+            editor.chain().focus().setParagraph().run();
+          } else {
+            const level = Number.parseInt(style.slice(1), 10) as 1 | 2 | 3;
+            editor.chain().focus().setHeading({ level }).run();
+          }
+        },
+        toggleBold: () => {
+          editor?.chain().focus().toggleBold().run();
+        },
+        toggleItalic: () => {
+          editor?.chain().focus().toggleItalic().run();
+        },
+        toggleStrike: () => {
+          editor?.chain().focus().toggleStrike().run();
+        },
+        toggleCode: () => {
+          editor?.chain().focus().toggleCode().run();
+        },
+        applyLink: (url: string, label?: string) => {
+          if (!editor) return;
+          if (editor.isActive('link')) {
+            editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+            return;
+          }
+          const { empty } = editor.state.selection;
+          if (!empty) {
+            editor.chain().focus().setLink({ href: url }).run();
+            return;
+          }
+          editor
+            .chain()
+            .focus()
+            .insertContent({
+              type: 'text',
+              text: label || url,
+              marks: [{ type: 'link', attrs: { href: url } }],
+            })
+            .run();
+        },
+        removeLink: () => {
+          editor?.chain().focus().extendMarkRange('link').unsetLink().run();
+        },
+        toggleBulletList: () => {
+          editor?.chain().focus().toggleBulletList().run();
+        },
+        toggleOrderedList: () => {
+          editor?.chain().focus().toggleOrderedList().run();
+        },
+        toggleTaskList: () => {
+          editor?.chain().focus().toggleTaskList().run();
+        },
+        toggleBlockquote: () => {
+          editor?.chain().focus().toggleBlockquote().run();
+        },
+        toggleCodeBlock: () => {
+          editor?.chain().focus().toggleCodeBlock().run();
+        },
+        insertHorizontalRule: () => {
+          editor?.chain().focus().setHorizontalRule().run();
+        },
+        insertTable: () => {
+          editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+        },
+        addRowAfter: () => {
+          editor?.chain().focus().addRowAfter().run();
+        },
+        deleteRow: () => {
+          editor?.chain().focus().deleteRow().run();
+        },
+        addColumnAfter: () => {
+          editor?.chain().focus().addColumnAfter().run();
+        },
+        deleteColumn: () => {
+          editor?.chain().focus().deleteColumn().run();
+        },
+        deleteTable: () => {
+          editor?.chain().focus().deleteTable().run();
+        },
+        insertInlineMath: () => {
+          editor?.chain().focus().insertContent(INLINE_MATH_TEMPLATE).run();
+        },
+        insertBlockMath: () => {
+          insertMarkdown(BLOCK_MATH_TEMPLATE);
+        },
+        insertMermaid: () => {
+          insertMarkdown(buildMermaidTemplate(t));
+        },
+        insertImageMarkdown: (markdown: string) => {
+          insertMarkdown(markdown);
+        },
+        insertQuizTemplate: () => {
+          insertMarkdown(buildQuizTemplate(lastSerializedRef.current, t));
+        },
+        focusEditor: () => {
+          editor?.commands.focus();
+        },
+      }),
+      [editor, insertMarkdown, t],
+    );
+
+    const handleKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (disabled) return;
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          setLinkPopoverOpen(true);
+        }
+      },
+      [disabled],
     );
 
     return (
-      <div className="flex flex-col flex-1 min-h-0">
-        {/* Sticky UI Chrome bar: Formatting Toolbar + Mode Switcher */}
-        <div className={getStickyChromeBarClass(isDark)}>
-          <FormattingToolbar
-            editor={editor}
-            isDark={isDark}
-            disabled={disabled}
-            controlsId={editorAreaId}
-          />
-          <div className="flex items-center gap-2 ml-auto flex-none">
-            {modeSwitcher}
+      <div className="flex flex-col flex-1 min-h-0" onKeyDown={handleKeyDown}>
+        {/* Sticky UI Chrome wrapper: single-row Formatting Toolbar + Mode Switcher + contextual Table controls */}
+        <div className="sticky top-0 z-10 flex flex-col">
+          <div className={getStickyChromeBarClass(isDark)}>
+            <FormattingToolbar
+              snapshot={snapshot}
+              actions={actions}
+              isDark={isDark}
+              disabled={disabled || !editor}
+              controlsId={editorAreaId}
+              enableQuizTemplate={enableQuizTemplate}
+              onUploadLocalImage={onUploadLocalImage}
+              isUploadingLocalImage={isUploadingLocalImage}
+              linkPopoverOpen={linkPopoverOpen}
+              onLinkPopoverOpenChange={setLinkPopoverOpen}
+            />
+            <div className="flex items-center gap-2 ml-2 flex-none">
+              {modeSwitcher}
+            </div>
           </div>
+
+          <TableControlsBar
+            snapshot={snapshot}
+            actions={actions}
+            isDark={isDark}
+            disabled={disabled || !editor}
+          />
         </div>
 
         {/* Visual editing canvas */}

@@ -10,10 +10,16 @@ function ControlledEditor({
   initialValue = '',
   onHandle,
   onPasteImageFiles,
+  enableQuizTemplate = false,
+  onUploadLocalImage,
+  isDark,
 }: {
   initialValue?: string;
   onHandle?: (handle: DocumentEditorHandle | null) => void;
   onPasteImageFiles?: (files: File[]) => void;
+  enableQuizTemplate?: boolean;
+  onUploadLocalImage?: () => void;
+  isDark?: boolean;
 }) {
   const [value, setValue] = useState(initialValue);
   const editorRef = useRef<DocumentEditorHandle>(null);
@@ -32,6 +38,9 @@ function ControlledEditor({
         onChange={setValue}
         placeholder="Tulis materi..."
         onPasteImageFiles={onPasteImageFiles}
+        enableQuizTemplate={enableQuizTemplate}
+        onUploadLocalImage={onUploadLocalImage}
+        isDark={isDark}
       />
       <output data-testid="markdown-output">{value}</output>
     </div>
@@ -233,6 +242,239 @@ describe('DocumentEditor', () => {
     fireEvent.click(redoBtn);
     await waitFor(() => {
       expect(screen.getByTestId('markdown-output').textContent).toBe('1. Langkah pertama');
+    });
+  });
+
+  it('supports extended formatting controls (Task List, Blockquote, Code Block, Horizontal Rule, and Ctrl+K Link validation) in Visual Mode', async () => {
+    render(<ControlledEditor initialValue="Item penting" />);
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    // Task List
+    fireEvent.click(screen.getByRole('button', { name: /Daftar Tugas/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('- [ ] Item penting');
+    });
+    // Toggle off Task List back to paragraph
+    fireEvent.click(screen.getByRole('button', { name: /Daftar Tugas/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('Item penting');
+    });
+
+    // Blockquote
+    fireEvent.click(screen.getByRole('button', { name: /Kutipan/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toBe('> Item penting');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Kutipan/i }));
+
+    // Code Block
+    fireEvent.click(screen.getByRole('button', { name: /Blok Kode/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('```\nItem penting\n```');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Blok Kode/i }));
+
+    // Horizontal Rule
+    fireEvent.click(screen.getByRole('button', { name: /Garis Pemisah/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('---');
+    });
+
+    // Ctrl+K Link popover with unsafe URL rejection then safe URL insertion
+    const visualTextbox = screen.getByRole('textbox', { name: /Visual Mode/i });
+    fireEvent.keyDown(visualTextbox, { key: 'k', ctrlKey: true });
+
+    const urlInput = await screen.findByLabelText(/URL Tautan/i);
+    fireEvent.change(urlInput, { target: { value: 'javascript:alert(1)' } });
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    fireEvent.change(urlInput, { target: { value: 'https://eduplanner.id/panduan' } });
+    const textInput = screen.getByLabelText(/Teks Tautan/i);
+    fireEvent.change(textInput, { target: { value: 'Panduan Guru' } });
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain(
+        '[Panduan Guru](https://eduplanner.id/panduan)',
+      );
+    });
+  });
+
+  it('collapses secondary controls into the accessible More (...) overflow menu on narrow containers without wrapping', async () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    const OriginalRO = globalThis.ResizeObserver;
+
+    class MockResizeObserver {
+      private cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+        callbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      render(<ControlledEditor initialValue="Teks responsif" />);
+      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+      expect(toolbar).toHaveAttribute('data-toolbar-tier', 'full');
+      expect(screen.queryByRole('button', { name: /Lainnya/i })).not.toBeInTheDocument();
+
+      // Simulate narrow modal / mobile toolbar width (360px -> compact tier)
+      act(() => {
+        callbacks.forEach((cb) =>
+          cb(
+            [{ contentRect: { width: 360 } } as ResizeObserverEntry],
+            {} as ResizeObserver,
+          ),
+        );
+      });
+
+      expect(toolbar).toHaveAttribute('data-toolbar-tier', 'compact');
+      expect(screen.queryByRole('button', { name: /Kutipan/i })).not.toBeInTheDocument();
+
+      const moreBtn = screen.getByRole('button', { name: /Lainnya/i });
+      fireEvent.click(moreBtn);
+
+      const blockquoteItem = await screen.findByRole('menuitem', { name: /Kutipan/i });
+      fireEvent.click(blockquoteItem);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('markdown-output').textContent).toBe('> Teks responsif');
+      });
+    } finally {
+      globalThis.ResizeObserver = OriginalRO;
+    }
+  });
+
+  it('inserts GFM Table with contextual row/column controls, KaTeX, Mermaid, Image, and Quiz Template from Insert (+) menu in Visual Mode', async () => {
+    const onUploadLocalImage = vi.fn();
+    render(
+      <ControlledEditor
+        initialValue=""
+        enableQuizTemplate
+        onUploadLocalImage={onUploadLocalImage}
+        isDark
+      />,
+    );
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    // 1. Insert GFM Table + verify contextual table controls bar
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Tabel \(GFM\)/i }));
+
+    const tableControls = await screen.findByRole('toolbar', { name: /Kontrol tabel/i });
+    expect(tableControls).toBeInTheDocument();
+
+    // Add a row and a column via contextual controls
+    fireEvent.click(screen.getByRole('button', { name: /^Baris$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Kolom$/i }));
+
+    await waitFor(() => {
+      const md = screen.getByTestId('markdown-output').textContent ?? '';
+      // 4 columns -> 4 separator dashes
+      expect(md).toContain('| --- | --- | --- | --- |');
+    });
+
+    // Delete table via contextual control
+    fireEvent.click(screen.getByRole('button', { name: /Hapus Tabel/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('toolbar', { name: /Kontrol tabel/i })).not.toBeInTheDocument();
+    });
+
+    // 2. Insert Inline KaTeX & Mermaid
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Inline/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('$E = mc^2$');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Diagram Mermaid/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('```mermaid');
+    });
+
+    // 3. Open Image Embed Dialog, validate unsafe URL, then insert float-left HTTPS image
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+
+    const imageUrlInput = await screen.findByLabelText(/URL Gambar/i);
+    fireEvent.change(imageUrlInput, { target: { value: 'javascript:alert(1)' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan Gambar/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    fireEvent.change(imageUrlInput, { target: { value: 'https://example.org/sel.png' } });
+    fireEvent.change(screen.getByLabelText(/Teks Alternatif/i), {
+      target: { value: 'Diagram Sel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Apung Kiri/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan Gambar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain(
+        '![kiri|40%|Diagram Sel](https://example.org/sel.png)',
+      );
+    });
+
+    // 4. Insert Quiz Template (enabled via prop)
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await waitFor(() => {
+      const md = screen.getByTestId('markdown-output').textContent ?? '';
+      expect(md).toContain('## Soal 1');
+      expect(md).toContain('[*]');
+    });
+
+    // 5. Local Image Asset extension button inside Image Embed dialog
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Pilih dari Perangkat/i }));
+    expect(onUploadLocalImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Insert (+) menu and Ctrl+K Link insertion at cursor in Markdown Source Mode', async () => {
+    render(<ControlledEditor initialValue="Paragraf awal" enableQuizTemplate />);
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
+    const textarea = screen.getByRole('textbox', {
+      name: /Markdown Source Mode/i,
+    }) as HTMLTextAreaElement;
+    textarea.setSelectionRange(13, 13);
+
+    // Insert Block KaTeX in Markdown Source Mode
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Blok/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('$$');
+    });
+
+    // Insert GFM Table in Markdown Source Mode
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Tabel \(GFM\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain('| Kolom 1 | Kolom 2 | Kolom 3 |');
+    });
+
+    // Ctrl+K Link popover in Markdown Source Mode
+    fireEvent.keyDown(textarea, { key: 'k', ctrlKey: true });
+    const urlInput = await screen.findByLabelText(/URL Tautan/i);
+    fireEvent.change(urlInput, { target: { value: 'https://eduplanner.id' } });
+    fireEvent.change(screen.getByLabelText(/Teks Tautan/i), { target: { value: 'EduPlanner' } });
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('markdown-output').textContent).toContain(
+        '[EduPlanner](https://eduplanner.id)',
+      );
     });
   });
 });
