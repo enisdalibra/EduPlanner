@@ -656,6 +656,14 @@ describe("BackupService", () => {
     expect(() => BackupService.inspectExportPayload(oversizedBase64Payload)).toThrow(/2 MB/);
     await expect(BackupService.restoreExportPayload(oversizedBase64Payload)).rejects.toThrow(/2 MB/);
 
+    const mixedCaseDuplicate = currentBackup();
+    mixedCaseDuplicate.data.mediaAssets = [
+      makeSerializedAsset({ id: VALID_ASSET_ID.toLowerCase() }),
+      makeSerializedAsset({ id: VALID_ASSET_ID.toUpperCase() }),
+    ];
+    expect(() => BackupService.inspectExportPayload(mixedCaseDuplicate)).toThrow(/duplicate id/);
+    await expect(BackupService.restoreExportPayload(mixedCaseDuplicate)).rejects.toThrow(/duplicate id/);
+
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 

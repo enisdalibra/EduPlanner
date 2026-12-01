@@ -17,9 +17,10 @@ cleared.
 
 ## What a file backup contains
 
-A current JSON backup covers all 11 database tables, including profile, classes,
-students, subjects, attendance, grades, notes, tasks, teaching sessions, student
-notes, and schedules.
+A current JSON backup (schema v3, up to 100 MB) covers all 14 database tables,
+including profile, classes, students, subjects, attendance, grades, notes, tasks,
+teaching sessions, student notes, schedules, academic periods, class enrollments,
+and referenced Local Image Assets (encoded as Base64 inside `mediaAssets`).
 
 The file can therefore contain names, NIS values, grades, attendance, and
 free-text notes. Store it as sensitive educational data. EduPlanner does not
@@ -29,7 +30,7 @@ apply application-level encryption to backup files.
 
 The **Export Data** action on the Dashboard is a shortcut for the same complete,
 versioned backup used by **Download Backup** in Settings. Both actions include
-all 11 database tables and produce a file that can be restored through the
+all 14 database tables and produce a file that can be restored through the
 workflow below.
 
 1. Open **Settings (Backup)**.
@@ -82,7 +83,10 @@ Before any restore write, EduPlanner checks:
 - references among students, classes, subjects, attendance, grades, notes,
   schedules, tasks, and teaching sessions; and
 - consistency between a student's class and class references on attendance or
-  grade records.
+  grade records; and
+- Local Image Asset integrity: unique UUID identifiers, allowed MIME types
+  (`image/png`, `image/jpeg`, `image/webp`), positive integer dimensions,
+  per-asset 2 MB size cap, valid Base64 payload, and matching binary magic bytes.
 
 Invalid backups are rejected before they replace data. The actual replacement
 uses one database transaction and is followed by an integrity check, so a

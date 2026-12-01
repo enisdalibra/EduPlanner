@@ -48,6 +48,7 @@ import {
   BackupValidationError,
   hasOwn,
   isBackupRecord,
+  parseBackupCreatedAt,
   type BackupData,
   type BackupEnvelope,
   type BackupRecord,
@@ -259,12 +260,13 @@ function normalizeRecords(tableName: BackupTableName, value: unknown): BackupRec
       );
     }
 
-    if (ids.has(item.id)) {
+    const dedupeId = tableName === "mediaAssets" ? item.id.toLowerCase() : item.id;
+    if (ids.has(dedupeId)) {
       throw new BackupValidationError(
         `Backup table "${tableName}" contains duplicate id "${item.id}".`,
       );
     }
-    ids.add(item.id);
+    ids.add(dedupeId);
 
     const record = { ...item };
     if (tableName === "mediaAssets") {
@@ -285,25 +287,7 @@ function normalizeRecords(tableName: BackupTableName, value: unknown): BackupRec
     }
     assertRecordSchema(tableName, record, index);
     if (tableName === "notes" || tableName === "studentNotes") {
-      if (!hasOwn(record, "createdAt")) {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" record ${index + 1} is missing "createdAt".`,
-        );
-      }
-      const createdAt = record.createdAt;
-      if (!(createdAt instanceof Date) && typeof createdAt !== "string" && typeof createdAt !== "number") {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
-        );
-      }
-      const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
-
-      if (Number.isNaN(date.getTime())) {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
-        );
-      }
-      record.createdAt = date;
+      record.createdAt = parseBackupCreatedAt(record, tableName, index);
     }
 
     validateBackupRecordDomain(tableName, record);

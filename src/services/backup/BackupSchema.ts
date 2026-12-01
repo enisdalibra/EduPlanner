@@ -46,3 +46,32 @@ export function isBackupRecord(value: unknown): value is BackupRecord {
 export function hasOwn(record: BackupRecord, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key);
 }
+
+export function parseBackupCreatedAt(
+  record: BackupRecord,
+  tableName: BackupTableName,
+  index: number,
+): Date {
+  if (!hasOwn(record, "createdAt")) {
+    throw new BackupValidationError(
+      `Backup table "${tableName}" record ${index + 1} is missing "createdAt".`,
+    );
+  }
+  const createdAt = record.createdAt;
+  if (
+    !(createdAt instanceof Date) &&
+    typeof createdAt !== "string" &&
+    typeof createdAt !== "number"
+  ) {
+    throw new BackupValidationError(
+      `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
+    );
+  }
+  const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
+  if (Number.isNaN(date.getTime())) {
+    throw new BackupValidationError(
+      `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
+    );
+  }
+  return date;
+}

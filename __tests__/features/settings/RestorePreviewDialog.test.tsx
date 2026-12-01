@@ -50,7 +50,7 @@ describe("RestorePreviewDialog", () => {
     expect(screen.getByText("Tinjau Restore Backup")).toBeInTheDocument();
     expect(screen.getByText("Format legacy")).toBeInTheDocument();
     expect(screen.getByText(`0 → ${BACKUP_VERSION}`)).toBeInTheDocument();
-    expect(screen.getByText("Aset gambar lokal")).toBeInTheDocument();
+    expect(screen.getByText("Aset Gambar Lokal")).toBeInTheDocument();
     expect(screen.getByText("Valid")).toBeInTheDocument();
     expect(screen.getByText(/Tabel Jadwal tidak tersedia/)).toBeInTheDocument();
     expect(screen.getAllByText(/^\d+$/)).toHaveLength(BACKUP_TABLE_NAMES.length + 1);

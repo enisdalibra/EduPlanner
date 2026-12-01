@@ -7,7 +7,7 @@ import {
 } from "@/lib/localImageAsset";
 import {
   BackupValidationError,
-  hasOwn,
+  parseBackupCreatedAt,
   type BackupRecord,
 } from "@/services/backup/BackupSchema";
 
@@ -81,6 +81,10 @@ function collectReferencedAssetIds(notes: readonly BackupRecord[]): Set<string> 
   return referenced;
 }
 
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
 function isBlobLike(value: unknown): value is Blob {
   return (
     value instanceof Blob ||
@@ -114,12 +118,8 @@ export async function serializeMediaAssetsForBackup(
       !UUID_RE.test(asset.id) ||
       !referencedIds.has(asset.id) ||
       !ALLOWED_MIME_SET.has(asset.mimeType) ||
-      typeof asset.width !== "number" ||
-      !Number.isInteger(asset.width) ||
-      asset.width <= 0 ||
-      typeof asset.height !== "number" ||
-      !Number.isInteger(asset.height) ||
-      asset.height <= 0 ||
+      !isPositiveInteger(asset.width) ||
+      !isPositiveInteger(asset.height) ||
       !isBlobLike(asset.blob) ||
       asset.blob.size <= 0 ||
       asset.blob.size > MAX_LOCAL_IMAGE_BYTES
@@ -182,8 +182,7 @@ export function normalizeBackupMediaAsset(
   const mimeType = record.mimeType as LocalImageMime;
 
   for (const dimensionKey of ["width", "height"] as const) {
-    const value = record[dimensionKey];
-    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    if (!isPositiveInteger(record[dimensionKey])) {
       throw new BackupValidationError(
         `${prefix} has an invalid "${dimensionKey}" field; expected a positive integer.`,
       );
@@ -191,11 +190,7 @@ export function normalizeBackupMediaAsset(
   }
 
   const sizeBytes = record.sizeBytes;
-  if (
-    typeof sizeBytes !== "number" ||
-    !Number.isInteger(sizeBytes) ||
-    sizeBytes <= 0
-  ) {
+  if (!isPositiveInteger(sizeBytes)) {
     throw new BackupValidationError(
       `${prefix} has an invalid "sizeBytes" field; expected a positive integer.`,
     );
@@ -206,25 +201,7 @@ export function normalizeBackupMediaAsset(
     );
   }
 
-  if (!hasOwn(record, "createdAt")) {
-    throw new BackupValidationError(`${prefix} is missing "createdAt".`);
-  }
-  const rawCreatedAt = record.createdAt;
-  if (
-    !(rawCreatedAt instanceof Date) &&
-    typeof rawCreatedAt !== "string" &&
-    typeof rawCreatedAt !== "number"
-  ) {
-    throw new BackupValidationError(
-      `Backup table "mediaAssets" contains an invalid createdAt value at index ${index}.`,
-    );
-  }
-  const createdAt = rawCreatedAt instanceof Date ? rawCreatedAt : new Date(rawCreatedAt);
-  if (Number.isNaN(createdAt.getTime())) {
-    throw new BackupValidationError(
-      `Backup table "mediaAssets" contains an invalid createdAt value at index ${index}.`,
-    );
-  }
+  const createdAt = parseBackupCreatedAt(record, "mediaAssets", index);
 
   if (typeof record.dataBase64 !== "string" || record.dataBase64.length === 0) {
     throw new BackupValidationError(`${prefix} has a missing or invalid "dataBase64" field.`);
