@@ -23,6 +23,8 @@ export interface UseLocalImageInsertOptions {
   setContent: React.Dispatch<React.SetStateAction<string>>;
   disabled?: boolean;
   maxLength?: number;
+  /** Optional custom inserter (e.g. Visual Mode cursor insertion). Return true if handled. */
+  onInsertSnippet?: (snippet: string) => boolean;
   onAfterInsert?: () => void;
 }
 
@@ -51,6 +53,7 @@ export function useLocalImageInsert({
   setContent,
   disabled = false,
   maxLength = INPUT_LIMITS.noteContent,
+  onInsertSnippet,
   onAfterInsert,
 }: UseLocalImageInsertOptions): UseLocalImageInsertReturn {
   const { t } = useTranslation();
@@ -134,17 +137,20 @@ export function useLocalImageInsert({
             errorKeys.add('notesPage.imageErrorContentLimit');
           } else {
             committedAssets = inserted.map((entry) => entry.asset);
-            latestContentRef.current = next.content;
-            setContent(next.content);
-            onAfterInsert?.();
+            const handledByCustomInserter = onInsertSnippet?.(snippet) ?? false;
+            if (!handledByCustomInserter) {
+              latestContentRef.current = next.content;
+              setContent(next.content);
 
-            requestAnimationFrame(() => {
-              if (!isMountedRef.current) return;
-              const target = textareaRef.current;
-              if (!target) return;
-              target.focus();
-              target.setSelectionRange(next.cursor, next.cursor);
-            });
+              requestAnimationFrame(() => {
+                if (!isMountedRef.current) return;
+                const target = textareaRef.current;
+                if (!target) return;
+                target.focus();
+                target.setSelectionRange(next.cursor, next.cursor);
+              });
+            }
+            onAfterInsert?.();
 
             toast.success(
               inserted.length === 1
@@ -169,7 +175,7 @@ export function useLocalImageInsert({
         }
       }
     },
-    [disabled, maxLength, onAfterInsert, setContent, t, textareaRef],
+    [disabled, maxLength, onAfterInsert, onInsertSnippet, setContent, t, textareaRef],
   );
 
   const openFilePicker = useCallback(() => {

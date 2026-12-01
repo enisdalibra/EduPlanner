@@ -65,7 +65,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     fireEvent.click(btnXB);
     fireEvent.click(btnXA);
 
-    const subjectSelect = screen.getByRole('combobox') as HTMLSelectElement;
+    const subjectSelect = screen.getByRole('combobox', { name: /Mata Pelajaran|Subject/i }) as HTMLSelectElement;
     // Subject must remain selectable even when the selected classes have no student enrollments yet
     expect(screen.getByRole('option', { name: 'Informatika X' })).toBeInTheDocument();
     fireEvent.change(subjectSelect, { target: { value: 'subj-info' } });
@@ -98,7 +98,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
 
     renderMaterialEdit('/materials/mat-1/edit');
 
-    const subjectSelect = (await screen.findByRole('combobox')) as HTMLSelectElement;
+    const subjectSelect = (await screen.findByRole('combobox', { name: /Mata Pelajaran|Subject/i })) as HTMLSelectElement;
     await waitFor(() => {
       expect(subjectSelect.value).toBe('subj-info');
     });
@@ -134,5 +134,37 @@ describe('MaterialEditView multi-class and subject assignment', () => {
 
     const archivedBtn = await screen.findByRole('button', { name: /Kelas Arsip/i });
     expect(archivedBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('supports title editing, Quiz Template insertion, word count, and Ctrl+S save in Visual Mode', async () => {
+    renderMaterialEdit('/materials/new');
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    const titleInput = screen.getByRole('textbox', { name: 'Judul' });
+    fireEvent.change(titleInput, { target: { value: 'Bab 1 - Ekosistem' } });
+
+    const insertQuizBtn = screen.getByRole('button', { name: 'Sisipkan Kuis' });
+    fireEvent.click(insertQuizBtn);
+
+    await waitFor(() => {
+      const wordCounter = screen.getByText(/kata$/);
+      expect(wordCounter.textContent).not.toBe('0 kata');
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
+    const markdownArea = screen.getByRole('textbox', { name: /Markdown Source Mode/i }) as HTMLTextAreaElement;
+    expect(markdownArea.value).toContain('## Soal 1');
+    expect(markdownArea.value).toContain('[*]');
+
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+
+    await waitFor(async () => {
+      const savedNotes = await db.notes.where('type').equals('materi').toArray();
+      expect(savedNotes).toHaveLength(1);
+      expect(savedNotes[0].title).toBe('Bab 1 - Ekosistem');
+      expect(savedNotes[0].content).toContain('## Soal 1');
+      expect(savedNotes[0].content).toContain('[*]');
+    });
   });
 });

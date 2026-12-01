@@ -3,7 +3,11 @@ import { useParams, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { createNote, updateNote } from "./api";
-import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import {
+  DocumentEditor,
+  type DocumentEditorHandle,
+  type DocumentEditorMode,
+} from "@/components/editor/DocumentEditor";
 import { useIsDark } from "@/hooks/useTheme";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "sonner";
@@ -44,38 +48,54 @@ export function MaterialEditView() {
   const [content, setContent] = useState("");
   const [classIds, setClassIds] = useState<string[]>([]);
   const [subjectId, setSubjectId] = useState("none");
-  const [mode, setMode] = useState<"write" | "preview">("write");
+  const [editorMode, setEditorMode] = useState<DocumentEditorMode>("visual");
   const [initialized, setInitialized] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<DocumentEditorHandle>(null);
+
+  const handleInsertImageSnippet = useCallback(
+    (snippet: string) => {
+      if (editorMode === "visual" && editorRef.current) {
+        editorRef.current.insertMarkdown(snippet);
+        return true;
+      }
+      return false;
+    },
+    [editorMode],
+  );
 
   const handleAfterImageInsert = useCallback(() => {
-    setMode("write");
+    setEditorMode((current) => (current === "preview" ? "visual" : current));
   }, []);
 
   const imageInsert = useLocalImageInsert({
     textareaRef: contentRef,
     content,
     setContent,
+    onInsertSnippet: handleInsertImageSnippet,
     onAfterInsert: handleAfterImageInsert,
   });
 
-  const insertQuizTemplate = () => {
-    const textarea = contentRef.current;
-    const start = textarea?.selectionStart ?? content.length;
-    const end = textarea?.selectionEnd ?? start;
-    const questionNumber = countQuizQuestions(content) + 1;
-    const prefix = start > 0 && !content.slice(0, start).endsWith("\n\n") ? "\n\n" : "";
-    const template = `${prefix}## ${t("materialsPage.quizTemplateQuestion", { n: questionNumber })}\n\n${t("materialsPage.quizTemplatePrompt")}\n\n* ${t("materialsPage.quizTemplateCorrect")} [*]\n* ${t("materialsPage.quizTemplateOther")}\n* ${t("materialsPage.quizTemplateOther")}\n`;
+  const handlePasteImageFiles = useCallback(
+    (files: File[]) => {
+      void imageInsert.processFiles(files);
+    },
+    [imageInsert],
+  );
 
-    setContent(`${content.slice(0, start)}${template}${content.slice(end)}`);
-    setMode("write");
-    requestAnimationFrame(() => {
-      const cursor = start + template.length;
-      contentRef.current?.focus();
-      contentRef.current?.setSelectionRange(cursor, cursor);
-    });
-  };
+  const insertQuizTemplate = useCallback(() => {
+    const questionNumber = countQuizQuestions(content) + 1;
+    const template = `## ${t("materialsPage.quizTemplateQuestion", { n: questionNumber })}\n\n${t("materialsPage.quizTemplatePrompt")}\n\n* ${t("materialsPage.quizTemplateCorrect")} [*]\n* ${t("materialsPage.quizTemplateOther")}\n* ${t("materialsPage.quizTemplateOther")}`;
+
+    if (editorRef.current) {
+      editorRef.current.insertMarkdown(template);
+      return;
+    }
+
+    const prefix = content.trim() ? "\n\n" : "";
+    setContent(`${content}${prefix}${template}`);
+  }, [content, t]);
 
   // Populate form when editing existing note
   useEffect(() => {
@@ -144,7 +164,7 @@ export function MaterialEditView() {
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !e.shiftKey) {
         e.preventDefault();
         handleSave();
       }
@@ -163,8 +183,6 @@ export function MaterialEditView() {
   const border    = isDark ? "border-white/10" : "border-gray-200";
   const toolbarBg = isDark ? "bg-gray-900 border-white/10" : "bg-gray-50 border-gray-200";
   const selectBg  = isDark ? "bg-gray-900 border-white/10 text-white" : "bg-white border-gray-200 text-gray-900";
-  const tabActive = isDark ? "bg-white/10 text-white" : "bg-white shadow-sm text-primary";
-  const tabInactive = isDark ? "text-white/40 hover:text-white/70" : "text-gray-400 hover:text-gray-600";
   const btnGhost  = isDark ? "text-white/60 hover:text-white hover:bg-white/10" : "text-gray-500 hover:text-gray-800 hover:bg-gray-100";
   const btnSave   = isSaving
     ? "bg-primary/60 text-white cursor-not-allowed"
@@ -185,13 +203,15 @@ export function MaterialEditView() {
   return (
     <div className={cn("h-screen flex flex-col overflow-hidden", bg, text)}>
 
-      {/* ── Toolbar ── */}
+      {/* ── Header bar (UI Chrome) ── */}
       <header className={cn("flex-none flex items-center gap-3 px-4 py-2.5 border-b", toolbarBg)}>
         {/* Back */}
         <button
+          type="button"
           onClick={() => navigate("/materials")}
           className={cn("flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all", btnGhost)}
           title={t("materialsPage.backShortcut")}
+          aria-label={t("materialsPage.backShortcut")}
         >
           <Icon name="arrow_back" className="w-4 h-4" />
           <span className="hidden sm:inline">{t("materialsPage.title")}</span>
@@ -206,6 +226,7 @@ export function MaterialEditView() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t("materialsPage.placeholderTitle")}
+          aria-label={t("notesPage.labelTitle")}
           className={cn(
             "flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 font-semibold text-base",
             text,
@@ -213,22 +234,6 @@ export function MaterialEditView() {
             isDark ? "placeholder:text-white/25" : "placeholder:text-gray-300"
           )}
         />
-
-        {/* Write | Preview tabs */}
-        <div className={cn("flex rounded-lg p-0.5 gap-0.5 flex-none", isDark ? "bg-white/5" : "bg-gray-200/60")}>
-          {(["write", "preview"] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={cn(
-                "px-3 py-1 rounded-md text-xs font-semibold transition-all",
-                mode === m ? tabActive : tabInactive
-              )}
-            >
-              {m === "write" ? t("notesPage.btnWrite") : t("notesPage.btnPreview")}
-            </button>
-          ))}
-        </div>
 
         <input
           ref={imageInsert.fileInputRef}
@@ -270,6 +275,7 @@ export function MaterialEditView() {
             btnGhost
           )}
           title={t("materialsPage.insertQuiz")}
+          aria-label={t("materialsPage.insertQuiz")}
         >
           <Icon name="quiz" className="w-4 h-4" />
           <span className="hidden md:inline">{t("materialsPage.insertQuiz")}</span>
@@ -279,6 +285,7 @@ export function MaterialEditView() {
 
         {/* Save button */}
         <button
+          type="button"
           onClick={handleSave}
           disabled={isSaving}
           className={cn(
@@ -286,6 +293,7 @@ export function MaterialEditView() {
             btnSave
           )}
           title={t("materialsPage.saveShortcut")}
+          aria-label={isSaving ? t("materialsPage.saving") : t("notesPage.btnSave")}
         >
           <Icon name={isSaving ? "sync" : "save"} className={cn("w-4 h-4", isSaving && "animate-spin")} />
           <span className="hidden sm:inline">
@@ -341,6 +349,7 @@ export function MaterialEditView() {
         <select
           value={subjectId}
           onChange={(e) => setSubjectId(e.target.value)}
+          aria-label={t("notesPage.labelSubject")}
           className={cn(
             "text-xs border rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary/50 transition-all",
             selectBg
@@ -353,80 +362,25 @@ export function MaterialEditView() {
         </select>
       </div>
 
-      {/* ── Editor / Preview ── */}
-      {/* Both modes share the same centered container; write gets more width for comfortable editing */}
-      <div className="flex-1 overflow-y-auto">
-        <div className={cn(
-          "mx-auto px-6 sm:px-10 py-10 min-h-full flex flex-col",
-          mode === "write" ? "max-w-4xl" : "max-w-3xl"
-        )}>
-          {mode === "write" ? (
-            <div
-              onDragEnter={imageInsert.handleDragEnter}
-              onDragOver={imageInsert.handleDragOver}
-              onDragLeave={imageInsert.handleDragLeave}
-              onDrop={imageInsert.handleDrop}
-              data-dragging-image={imageInsert.isDraggingOver ? "true" : undefined}
-              className={cn(
-                "relative flex-1 flex flex-col rounded-2xl transition-colors",
-                imageInsert.isDraggingOver &&
-                  "border-2 border-dashed border-primary bg-primary/5 p-3 -m-3"
-              )}
-            >
-              <textarea
-                maxLength={INPUT_LIMITS.noteContent}
-                ref={contentRef}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                onPaste={imageInsert.handlePaste}
-                placeholder={t("materialsPage.placeholderContent")}
-                className={cn(
-                  "flex-1 w-full resize-none border-0 outline-none focus:outline-none focus:ring-0 font-mono text-sm leading-relaxed bg-transparent",
-                  "min-h-[60vh]",
-                  isDark
-                    ? "text-white/90 placeholder:text-white/20 caret-primary"
-                    : "text-gray-800 placeholder:text-gray-300 caret-primary"
-                )}
-                spellCheck={false}
-                autoFocus
-              />
-              {imageInsert.isDraggingOver && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={cn(
-                    "pointer-events-none absolute inset-x-4 bottom-4 flex items-center justify-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-xs font-medium shadow-sm backdrop-blur-sm",
-                    isDark
-                      ? "bg-gray-900/90 text-primary"
-                      : "bg-white/95 text-primary"
-                  )}
-                >
-                  <Icon name="add_photo_alternate" className="w-4 h-4" />
-                  <span>{t("notesPage.dropImageHint")}</span>
-                </div>
-              )}
-            </div>
-          ) : (
-            <>
-              {content ? (
-                <div className={cn(
-                  "prose md:prose-lg dark:prose-invert max-w-none markdown-body",
-                  isDark && "prose-invert"
-                )}>
-                  <MarkdownRenderer>
-                    {content}
-                  </MarkdownRenderer>
-                </div>
-              ) : (
-                <div className={cn("text-center py-24 text-sm", textMuted)}>
-                  <Icon name="edit_note" className="w-12 h-12 mx-auto mb-4 opacity-30" />
-                  <p>{t("notesPage.previewEmpty")}</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+      {/* ── Hybrid Document Editor (Visual / Markdown / Preview) ── */}
+      <DocumentEditor
+        ref={editorRef}
+        value={content}
+        onChange={setContent}
+        mode={editorMode}
+        onModeChange={setEditorMode}
+        placeholder={t("materialsPage.placeholderContent")}
+        maxLength={INPUT_LIMITS.noteContent}
+        isDark={isDark}
+        autoFocus
+        textareaRef={contentRef}
+        onPasteImageFiles={handlePasteImageFiles}
+        isDraggingImage={imageInsert.isDraggingOver}
+        onDragEnter={imageInsert.handleDragEnter}
+        onDragOver={imageInsert.handleDragOver}
+        onDragLeave={imageInsert.handleDragLeave}
+        onDrop={imageInsert.handleDrop}
+      />
 
       {/* ── Status bar ── */}
       <footer className={cn(
