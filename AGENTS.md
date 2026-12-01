@@ -19,19 +19,18 @@ Panduan kerja agen untuk **EduPlanner** (PWA ruang kerja guru *offline-first* be
 - **Team:** `Enisda` (`ENI`)
 - **Project:** `EduPlanner` (`P-ENI-3`)
 - **Triage Label:** `ready-for-agent`
-- **Active Milestone:** `Offline Local Image Assets` (`40f85bda-da69-4071-9fd2-f9c530ac4eac`)
+- **Active Milestone:** `Hybrid Document Editor` (`f320fa7e-39cf-447a-a32c-665d60dd3435`)
 
-Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (milestone `Offline Local Image Assets` selesai — sinkronkan milestone/tiket berikutnya dari Linear), lalu sinkronkan detailnya dari Linear via `get_issue`.
+Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (saat ini `ENI-131`), lalu sinkronkan detailnya dari Linear via `get_issue`.
 
-### Active Milestone Queue — Offline Local Image Assets
+### Active Milestone Queue — Hybrid Document Editor
 
 | Issue | Title | Status | Blocked by |
 | --- | --- | --- | --- |
-| `ENI-99` | Local Image Asset store, client optimizer, and `asset://<uuid>` Markdown rendering | Done | — |
-| `ENI-100` | Insert Local Image Assets in Material editor via picker, drag-and-drop, and `Ctrl+V` paste | Done | `ENI-99` |
-| `ENI-101` | Automatic orphan sweep for unused Local Image Assets on save, delete, and expired drafts | Done | `ENI-99` |
-| `ENI-102` | Insert Local Image Assets in Journal and Evaluation editors | Done | `ENI-100` |
-| `ENI-103` | Backup & Restore JSON v3 support for Local Image Assets | Done | `ENI-99`, `ENI-101` |
+| `ENI-130` | Core Hybrid Document Editor (Visual / Markdown / Preview) and Material editor integration | Done | — |
+| `ENI-131` *(next)* | Extended Formatting Toolbar, responsive overflow, and rich Insert (+) menu | Backlog | `ENI-130` |
+| `ENI-132` | Adopt Document Editor in Class Journals modal | Backlog | `ENI-130` |
+| `ENI-133` | Adopt Document Editor in Evaluations and Quizzes modal | Backlog | `ENI-130`, `ENI-131` |
 
 ## Standard Ticket Workflow
 
