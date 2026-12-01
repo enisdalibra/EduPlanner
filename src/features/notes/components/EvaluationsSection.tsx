@@ -302,6 +302,7 @@ export function EvaluationsSection({
                     type="button"
                     variant="ghost"
                     size="sm"
+                    disabled={readOnly || isSaving}
                     className="text-xs h-7 px-3 text-primary hover:bg-primary/10 gap-1.5"
                     onClick={insertTemplate}
                   >

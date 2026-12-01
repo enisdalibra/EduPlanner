@@ -119,6 +119,7 @@ export function NoteMarkdownEditor({
           <Textarea
             ref={contentRef}
             maxLength={INPUT_LIMITS.noteContent}
+            disabled={disabled}
             className={cn(
               "flex-1 resize-none border-0 rounded-none focus-visible:ring-0 p-6 font-mono text-sm bg-white dark:bg-gray-800",
               imageInsert.isDraggingOver && "bg-transparent dark:bg-transparent"
