@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ThemeProvider } from "./hooks/useTheme";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { RouteLoader } from "./components/ui/RouteLoader";
 import { PwaUpdatePrompt } from "./components/pwa/PwaUpdatePrompt";
+import { scheduleExpiredOrphanAssetsSweep } from "./services/MediaAssetService";
 import {
   AboutView,
   AttendanceView,
@@ -29,6 +30,8 @@ import {
 } from "./routes/lazyRoutes";
 
 export default function App() {
+  useEffect(() => scheduleExpiredOrphanAssetsSweep(), []);
+
   return (
     <ThemeProvider defaultTheme="system" storageKey="ais-theme">
       <HashRouter>

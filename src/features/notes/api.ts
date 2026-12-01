@@ -3,6 +3,8 @@ import { validateNote } from '@/lib/validation';
 import { DomainNotFoundError } from '@/lib/domainErrors';
 import { assertOptionalClassSubjectRelations } from '@/lib/domainRelations';
 import { assertClassWritable } from '@/lib/classAccess';
+import { extractAssetReferences } from '@/lib/localImageAsset';
+import { deleteUnreferencedAssetsInTransaction } from '@/services/MediaAssetService';
 
 export type NoteUpdate = Partial<Omit<Note, 'id' | 'createdAt'>>;
 
@@ -55,7 +57,7 @@ export async function createNote(
 
 export async function updateNote(id: string, updates: NoteUpdate) {
   validateNote(updates, true);
-  await db.transaction('rw', [db.notes, db.classes, db.subjects], async () => {
+  await db.transaction('rw', [db.notes, db.classes, db.subjects, db.mediaAssets], async () => {
     const current = await db.notes.get(id);
     if (!current) throw new DomainNotFoundError('Note', id);
     const isMaterial = (updates.type ?? current.type) === 'materi';
@@ -69,15 +71,26 @@ export async function updateNote(id: string, updates: NoteUpdate) {
     }
     await assertOptionalClassSubjectRelations(db, updates);
     await db.notes.update(id, updates);
+
+    if (updates.content !== undefined) {
+      const previousIds = extractAssetReferences(current.content);
+      const nextIds = extractAssetReferences(updates.content);
+      const removedIds = [...previousIds].filter((assetId) => !nextIds.has(assetId));
+      if (removedIds.length > 0) {
+        await deleteUnreferencedAssetsInTransaction(removedIds, db);
+      }
+    }
   });
 }
 
 export async function deleteNote(id: string) {
-  await db.transaction('rw', [db.notes, db.teachingSessions, db.classes], async () => {
+  await db.transaction('rw', [db.notes, db.teachingSessions, db.classes, db.mediaAssets], async () => {
     const note = await db.notes.get(id);
     if (!note) throw new DomainNotFoundError('Note', id);
     if (note.classId) await assertClassWritable(db, note.classId);
     await assertMaterialClassesExist(note.classIds ?? []);
+
+    const candidateAssetIds = [...extractAssetReferences(note.content)];
 
     // Preserve teaching history while removing the optional link to the note.
     // `noteId` is not indexed, so the cleanup must use a filtered collection.
@@ -85,5 +98,9 @@ export async function deleteNote(id: string) {
       .filter((session) => session.noteId === id)
       .modify({ noteId: undefined });
     await db.notes.delete(id);
+
+    if (candidateAssetIds.length > 0) {
+      await deleteUnreferencedAssetsInTransaction(candidateAssetIds, db);
+    }
   });
 }

@@ -36,6 +36,10 @@ import {
 } from "@/services/backup/BackupMigrationService";
 import { validateBackupIntegrity } from "@/services/backup/BackupIntegrityValidator";
 import {
+  normalizeBackupMediaAsset,
+  serializeMediaAssetsForBackup,
+} from "@/services/backup/BackupMediaCodec";
+import {
   BACKUP_FORMAT,
   BACKUP_TABLE_NAMES,
   BACKUP_VERSION,
@@ -44,6 +48,7 @@ import {
   BackupValidationError,
   hasOwn,
   isBackupRecord,
+  parseBackupCreatedAt,
   type BackupData,
   type BackupEnvelope,
   type BackupRecord,
@@ -64,10 +69,13 @@ export type {
   BackupRecord,
   BackupTableName,
 } from "@/services/backup/BackupSchema";
+export type { SerializedMediaAsset } from "@/services/backup/BackupMediaCodec";
 export type {
   BackupMigrationMetadata,
   BackupMigrationWarning,
 } from "@/services/backup/BackupMigrationService";
+
+const MAX_BACKUP_FILE_MB = Math.round(MAX_BACKUP_FILE_BYTES / (1024 * 1024));
 
 export interface BackupInspection extends BackupMigrationMetadata {
   counts: Record<BackupTableName, number>;
@@ -252,14 +260,18 @@ function normalizeRecords(tableName: BackupTableName, value: unknown): BackupRec
       );
     }
 
-    if (ids.has(item.id)) {
+    const dedupeId = tableName === "mediaAssets" ? item.id.toLowerCase() : item.id;
+    if (ids.has(dedupeId)) {
       throw new BackupValidationError(
         `Backup table "${tableName}" contains duplicate id "${item.id}".`,
       );
     }
-    ids.add(item.id);
+    ids.add(dedupeId);
 
     const record = { ...item };
+    if (tableName === "mediaAssets") {
+      return normalizeBackupMediaAsset(record, index);
+    }
     if (tableName === "notes" && record.type === "materi") {
       record.classIds = Array.isArray(record.classIds)
         ? [...new Set(record.classIds)]
@@ -275,25 +287,7 @@ function normalizeRecords(tableName: BackupTableName, value: unknown): BackupRec
     }
     assertRecordSchema(tableName, record, index);
     if (tableName === "notes" || tableName === "studentNotes") {
-      if (!hasOwn(record, "createdAt")) {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" record ${index + 1} is missing "createdAt".`,
-        );
-      }
-      const createdAt = record.createdAt;
-      if (!(createdAt instanceof Date) && typeof createdAt !== "string" && typeof createdAt !== "number") {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
-        );
-      }
-      const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
-
-      if (Number.isNaN(date.getTime())) {
-        throw new BackupValidationError(
-          `Backup table "${tableName}" contains an invalid createdAt value at index ${index}.`,
-        );
-      }
-      record.createdAt = date;
+      record.createdAt = parseBackupCreatedAt(record, tableName, index);
     }
 
     validateBackupRecordDomain(tableName, record);
@@ -393,9 +387,12 @@ function parseBackup(payload: string | unknown): {
 function assertPayloadSize(payload: string | unknown): void {
   if (
     typeof payload === "string" &&
-    new TextEncoder().encode(payload).byteLength > MAX_BACKUP_FILE_BYTES
+    (payload.length > MAX_BACKUP_FILE_BYTES ||
+      new TextEncoder().encode(payload).byteLength > MAX_BACKUP_FILE_BYTES)
   ) {
-    throw new BackupValidationError("Backup file exceeds the 25 MB size limit.");
+    throw new BackupValidationError(
+      `Backup file exceeds the ${MAX_BACKUP_FILE_MB} MB size limit.`,
+    );
   }
 }
 
@@ -441,7 +438,15 @@ function recoveryTimestamp(date: Date): string {
 export class BackupService {
   static async generateExport(): Promise<BackupEnvelope> {
     const tables = getTables();
-    const data = await db.transaction("r", tables, readAllBackupTables);
+    const rawData = await db.transaction("r", tables, readAllBackupTables);
+    const mediaAssets = await serializeMediaAssetsForBackup(
+      rawData.mediaAssets,
+      rawData.notes,
+    );
+    const data: BackupData = {
+      ...rawData,
+      mediaAssets,
+    };
 
     return {
       format: BACKUP_FORMAT,
@@ -516,7 +521,9 @@ export class BackupService {
       throw new BackupValidationError("Backup file is empty.");
     }
     if (file.size > MAX_BACKUP_FILE_BYTES) {
-      throw new BackupValidationError("Backup file exceeds the 25 MB size limit.");
+      throw new BackupValidationError(
+        `Backup file exceeds the ${MAX_BACKUP_FILE_MB} MB size limit.`,
+      );
     }
     return file.text();
   }

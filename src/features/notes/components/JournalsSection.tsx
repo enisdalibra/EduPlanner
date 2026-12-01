@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { NoteMarkdownEditor } from "./NoteMarkdownEditor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { toast } from "sonner";
@@ -249,52 +249,14 @@ export function JournalsSection({
               </div>
             </div>
 
-            <div className="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 rounded-2xl overflow-hidden min-h-[400px]">
-              <div className="bg-gray-100 dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 flex px-2 py-1 items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    "text-xs h-7 px-4",
-                    editorMode === "write" && "bg-white dark:bg-gray-700 shadow-sm text-primary dark:text-white"
-                  )}
-                  onClick={() => setEditorMode("write")}
-                >
-                  {t("notesPage.btnWrite")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    "text-xs h-7 px-4",
-                    editorMode === "preview" && "bg-white dark:bg-gray-700 shadow-sm text-primary dark:text-white"
-                  )}
-                  onClick={() => setEditorMode("preview")}
-                >
-                  {t("notesPage.btnPreview")}
-                </Button>
-              </div>
-
-              {editorMode === "write" ? (
-                <Textarea
-                  maxLength={INPUT_LIMITS.noteContent}
-                  className="flex-1 resize-none border-0 focus-visible:ring-0 p-6 font-mono text-sm bg-white dark:bg-gray-800"
-                  value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  placeholder={t("journalsPage.placeholderContent")}
-                />
-              ) : (
-                <div className="flex-1 p-8 bg-white dark:bg-gray-800 overflow-y-auto">
-                  <div className="prose prose-sm dark:prose-invert md:prose-base max-w-none markdown-body">
-                    {newContent ? (
-                      <MarkdownRenderer>{newContent}</MarkdownRenderer>
-                    ) : (
-                      <span className="text-gray-400 italic">{t("notesPage.previewEmpty")}</span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            <NoteMarkdownEditor
+              content={newContent}
+              setContent={setNewContent}
+              editorMode={editorMode}
+              setEditorMode={setEditorMode}
+              placeholder={t("journalsPage.placeholderContent")}
+              disabled={readOnly || !isOpen}
+            />
           </div>
           <DialogFooter className="px-6 py-4 border-t bg-gray-50 dark:bg-gray-900 m-0 -mx-0 -mb-0">
             <Button variant="ghost" onClick={() => setIsOpen(false)}>

@@ -6,11 +6,13 @@ const mocks = vi.hoisted(() => {
     equals: vi.fn().mockReturnThis(),
     modify: vi.fn(),
     delete: vi.fn(),
+    toArray: vi.fn().mockResolvedValue([]),
   });
   return {
     classes: { get: vi.fn(), delete: vi.fn() },
     enrollments: makeTable(), attendances: makeTable(), grades: makeTable(), notes: makeTable(),
     tasks: makeTable(), teachingSessions: makeTable(), schedules: makeTable(), subjects: makeTable(),
+    mediaAssets: { bulkDelete: vi.fn() },
     transaction: vi.fn(),
   };
 });
@@ -25,6 +27,7 @@ vi.mock('@/db/database', () => ({ db: {
   teachingSessions: mocks.teachingSessions,
   schedules: mocks.schedules,
   subjects: mocks.subjects,
+  mediaAssets: mocks.mediaAssets,
   transaction: mocks.transaction,
 } }));
 
@@ -50,7 +53,7 @@ describe('deleteClass', () => {
       expect(table.delete).toHaveBeenCalled();
     }
     expect(mocks.classes.delete).toHaveBeenCalledWith('class-1');
-    expect(mocks.transaction).toHaveBeenCalledWith('rw', [db.classes, db.classEnrollments, db.attendances, db.grades, db.notes, db.tasks, db.teachingSessions, db.schedules, db.subjects], expect.any(Function));
+    expect(mocks.transaction).toHaveBeenCalledWith('rw', [db.classes, db.classEnrollments, db.attendances, db.grades, db.notes, db.tasks, db.teachingSessions, db.schedules, db.subjects, db.mediaAssets], expect.any(Function));
   });
 
   it('does not delete the class when related cleanup fails', async () => {

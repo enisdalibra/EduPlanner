@@ -69,7 +69,7 @@ function migrateCurrentEnvelope(value: BackupRecord): RawMigratedBackup {
       `Backup version ${String(value.version)} was created by a newer EduPlanner release. Upgrade the application before restoring it.`,
     );
   }
-  if (value.version !== 1 && value.version !== BACKUP_VERSION) {
+  if ((value.version as number) < 1) {
     throw new BackupValidationError(`Unsupported backup version: ${String(value.version)}.`);
   }
   if (!isBackupRecord(value.data)) {
@@ -89,9 +89,17 @@ function migrateCurrentEnvelope(value: BackupRecord): RawMigratedBackup {
     throw new BackupValidationError("Backup database version is missing or invalid.");
   }
 
-  const data = value.version === 1
-    ? migrateMembershipData(value.data as Record<string, unknown>, value.exportedAt as string)
-    : value.data as Record<BackupTableName, unknown>;
+  let data: Record<BackupTableName, unknown>;
+  if (value.version === 1) {
+    data = migrateMembershipData(value.data as Record<string, unknown>, value.exportedAt as string);
+  } else if (value.version === 2) {
+    const rawData = value.data as Record<string, unknown>;
+    data = hasOwn(rawData, "mediaAssets")
+      ? (rawData as Record<BackupTableName, unknown>)
+      : ({ ...rawData, mediaAssets: [] } as Record<BackupTableName, unknown>);
+  } else {
+    data = value.data as Record<BackupTableName, unknown>;
+  }
   return {
     data,
     migration: {

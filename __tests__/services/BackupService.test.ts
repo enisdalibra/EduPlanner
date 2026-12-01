@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     "schedules",
     "academicPeriods",
     "classEnrollments",
+    "mediaAssets",
   ] as const;
   const tables = Object.fromEntries(
     tableNames.map((name) => [
@@ -55,6 +56,32 @@ import {
   MAX_BACKUP_FILE_BYTES,
   MAX_BACKUP_RECORDS_PER_TABLE,
 } from "@/services/BackupService";
+import { bytesToBase64 } from "@/services/backup/BackupMediaCodec";
+import { MAX_LOCAL_IMAGE_BYTES } from "@/lib/localImageAsset";
+
+const VALID_ASSET_ID = "550e8400-e29b-41d4-a716-446655440001";
+const ORPHAN_ASSET_ID = "550e8400-e29b-41d4-a716-446655440002";
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const WEBP_BYTES = new Uint8Array([
+  0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+]);
+const PNG_BASE64 = bytesToBase64(PNG_BYTES);
+const JPEG_BASE64 = bytesToBase64(JPEG_BYTES);
+const WEBP_BASE64 = bytesToBase64(WEBP_BYTES);
+
+function makeSerializedAsset(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: VALID_ASSET_ID,
+    mimeType: "image/png",
+    width: 320,
+    height: 240,
+    sizeBytes: PNG_BYTES.byteLength,
+    createdAt: "2026-07-19T01:02:03.000Z",
+    dataBase64: PNG_BASE64,
+    ...overrides,
+  };
+}
 
 type TestBackup = Record<string, unknown> & {
   data: Partial<Record<(typeof BACKUP_TABLE_NAMES)[number], unknown>>;
@@ -82,7 +109,24 @@ describe("BackupService", () => {
       return callback();
     });
     for (const name of mocks.tableNames) {
-      mocks.records[name] = [{ id: `${name}-1` }];
+      if (name === "notes") {
+        mocks.records[name] = [{
+          id: "notes-1",
+          content: `![Diagram](asset://${VALID_ASSET_ID})`,
+        }];
+      } else if (name === "mediaAssets") {
+        mocks.records[name] = [{
+          id: VALID_ASSET_ID,
+          mimeType: "image/png",
+          width: 320,
+          height: 240,
+          sizeBytes: PNG_BYTES.byteLength,
+          blob: new Blob([PNG_BYTES], { type: "image/png" }),
+          createdAt: new Date("2026-07-19T01:02:03.000Z"),
+        }];
+      } else {
+        mocks.records[name] = [{ id: `${name}-1` }];
+      }
       mocks.tables[name].toArray.mockImplementation(async () => mocks.records[name]);
       mocks.tables[name].clear.mockImplementation(async () => {
         mocks.records[name] = [];
@@ -101,7 +145,16 @@ describe("BackupService", () => {
     expect(payload.databaseVersion).toBe(8);
     expect(Object.keys(payload.data)).toEqual(BACKUP_TABLE_NAMES);
     for (const name of BACKUP_TABLE_NAMES) {
-      expect(payload.data[name]).toEqual([{ id: `${name}-1` }]);
+      if (name === "mediaAssets") {
+        expect(payload.data.mediaAssets).toEqual([makeSerializedAsset()]);
+      } else if (name === "notes") {
+        expect(payload.data.notes).toEqual([{
+          id: "notes-1",
+          content: `![Diagram](asset://${VALID_ASSET_ID})`,
+        }]);
+      } else {
+        expect(payload.data[name]).toEqual([{ id: `${name}-1` }]);
+      }
       expect(mocks.tables[name].toArray).toHaveBeenCalledOnce();
     }
     expect(mocks.transaction).toHaveBeenCalledWith("r", expect.any(Array), expect.any(Function));
@@ -324,7 +377,7 @@ describe("BackupService", () => {
       size: MAX_BACKUP_FILE_BYTES + 1,
       text: vi.fn(),
     } as unknown as File;
-    await expect(BackupService.restoreExportFile(oversized)).rejects.toThrow(/25 MB/);
+    await expect(BackupService.restoreExportFile(oversized)).rejects.toThrow(/100 MB/);
     expect(oversized.text).not.toHaveBeenCalled();
   });
 
@@ -464,5 +517,190 @@ describe("BackupService", () => {
     expect(mocks.tables.subjects.bulkAdd).toHaveBeenCalledWith([
       expect.objectContaining({ id: "subj-1", classIds: ["c1", "c2"] }),
     ]);
+  });
+
+  it("excludes unreferenced orphan mediaAssets when exporting backup v3", async () => {
+    mocks.records.mediaAssets.push({
+      id: ORPHAN_ASSET_ID,
+      mimeType: "image/jpeg",
+      width: 100,
+      height: 100,
+      sizeBytes: JPEG_BYTES.byteLength,
+      blob: new Blob([JPEG_BYTES], { type: "image/jpeg" }),
+      createdAt: new Date("2026-07-10T00:00:00.000Z"),
+    });
+
+    const exported = await BackupService.generateExport();
+    expect(exported.version).toBe(3);
+    expect(exported.data.mediaAssets).toHaveLength(1);
+    expect(exported.data.mediaAssets[0]).toEqual(makeSerializedAsset());
+    expect("blob" in exported.data.mediaAssets[0]).toBe(false);
+  });
+
+  it("restores valid PNG, JPEG, and WebP mediaAssets back into Blob instances", async () => {
+    const backup = currentBackup();
+    backup.data.mediaAssets = [
+      makeSerializedAsset(),
+      makeSerializedAsset({
+        id: "550e8400-e29b-41d4-a716-446655440010",
+        mimeType: "image/jpeg",
+        sizeBytes: JPEG_BYTES.byteLength,
+        dataBase64: JPEG_BASE64,
+      }),
+      makeSerializedAsset({
+        id: "550e8400-e29b-41d4-a716-446655440011",
+        mimeType: "image/webp",
+        sizeBytes: WEBP_BYTES.byteLength,
+        dataBase64: WEBP_BASE64,
+      }),
+    ];
+
+    const result = await BackupService.restoreExportPayload(JSON.stringify(backup));
+    expect(result.counts.mediaAssets).toBe(3);
+
+    const added = mocks.tables.mediaAssets.bulkAdd.mock.calls[0][0] as Array<Record<string, unknown>>;
+    expect(added).toHaveLength(3);
+    for (const item of added) {
+      expect(item.blob).toBeInstanceOf(Blob);
+      expect(item.createdAt).toBeInstanceOf(Date);
+      expect("dataBase64" in item).toBe(false);
+    }
+    expect((added[0].blob as Blob).type).toBe("image/png");
+    expect(new Uint8Array(await (added[0].blob as Blob).arrayBuffer())).toEqual(PNG_BYTES);
+    expect((added[1].blob as Blob).type).toBe("image/jpeg");
+    expect(new Uint8Array(await (added[1].blob as Blob).arrayBuffer())).toEqual(JPEG_BYTES);
+    expect((added[2].blob as Blob).type).toBe("image/webp");
+    expect(new Uint8Array(await (added[2].blob as Blob).arrayBuffer())).toEqual(WEBP_BYTES);
+  });
+
+  it("rejects invalid, corrupt, mismatched, or oversized mediaAssets during inspect and restore", async () => {
+    const invalidCases: Array<{ label: string; asset: Record<string, unknown>; message: RegExp }> = [
+      {
+        label: "non-UUID id",
+        asset: makeSerializedAsset({ id: "asset-not-a-uuid" }),
+        message: /valid UUID/,
+      },
+      {
+        label: "unsupported MIME type",
+        asset: makeSerializedAsset({ mimeType: "image/svg+xml" }),
+        message: /unsupported "mimeType"/,
+      },
+      {
+        label: "non-positive width",
+        asset: makeSerializedAsset({ width: 0 }),
+        message: /invalid "width"/,
+      },
+      {
+        label: "non-integer height",
+        asset: makeSerializedAsset({ height: 12.5 }),
+        message: /invalid "height"/,
+      },
+      {
+        label: "sizeBytes over 2 MB limit",
+        asset: makeSerializedAsset({ sizeBytes: MAX_LOCAL_IMAGE_BYTES + 1 }),
+        message: /2 MB/,
+      },
+      {
+        label: "sizeBytes mismatch with decoded bytes",
+        asset: makeSerializedAsset({ sizeBytes: PNG_BYTES.byteLength + 5 }),
+        message: /does not match decoded binary size/,
+      },
+      {
+        label: "invalid Base64 characters",
+        asset: makeSerializedAsset({ dataBase64: "not valid base64!!!" }),
+        message: /invalid Base64/,
+      },
+      {
+        label: "corrupt magic bytes",
+        asset: makeSerializedAsset({
+          sizeBytes: 12,
+          dataBase64: bytesToBase64(new TextEncoder().encode("hello world!")),
+        }),
+        message: /corrupt or unrecognized image magic bytes/,
+      },
+      {
+        label: "magic bytes mismatching declared mimeType",
+        asset: makeSerializedAsset({
+          mimeType: "image/jpeg",
+          sizeBytes: PNG_BYTES.byteLength,
+          dataBase64: PNG_BASE64,
+        }),
+        message: /do not match declared mimeType/,
+      },
+      {
+        label: "missing createdAt",
+        asset: (() => {
+          const copy = makeSerializedAsset();
+          delete copy.createdAt;
+          return copy;
+        })(),
+        message: /missing "createdAt"/,
+      },
+    ];
+
+    for (const { asset, message } of invalidCases) {
+      const backup = currentBackup();
+      backup.data.mediaAssets = [asset];
+      expect(() => BackupService.inspectExportPayload(backup)).toThrow(message);
+      await expect(BackupService.restoreExportPayload(backup)).rejects.toThrow(message);
+    }
+
+    const oversizedBase64Payload = currentBackup();
+    const oversizedBase64 = "A".repeat(Math.ceil((MAX_LOCAL_IMAGE_BYTES + 3) / 3) * 4);
+    oversizedBase64Payload.data.mediaAssets = [
+      makeSerializedAsset({
+        sizeBytes: MAX_LOCAL_IMAGE_BYTES,
+        dataBase64: oversizedBase64,
+      }),
+    ];
+    expect(() => BackupService.inspectExportPayload(oversizedBase64Payload)).toThrow(/2 MB/);
+    await expect(BackupService.restoreExportPayload(oversizedBase64Payload)).rejects.toThrow(/2 MB/);
+
+    const mixedCaseDuplicate = currentBackup();
+    mixedCaseDuplicate.data.mediaAssets = [
+      makeSerializedAsset({ id: VALID_ASSET_ID.toLowerCase() }),
+      makeSerializedAsset({ id: VALID_ASSET_ID.toUpperCase() }),
+    ];
+    expect(() => BackupService.inspectExportPayload(mixedCaseDuplicate)).toThrow(/duplicate id/);
+    await expect(BackupService.restoreExportPayload(mixedCaseDuplicate)).rejects.toThrow(/duplicate id/);
+
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("migrates and restores legacy v1 and v2 backups without mediaAssets", async () => {
+    const v1Backup = {
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: "2026-07-19T00:00:00.000Z",
+      databaseVersion: 7,
+      data: Object.fromEntries(
+        BACKUP_TABLE_NAMES
+          .filter((name) => name !== "academicPeriods" && name !== "classEnrollments" && name !== "mediaAssets")
+          .map((name) => [name, []]),
+      ),
+    };
+    const v1Result = await BackupService.restoreExportPayload(JSON.stringify(v1Backup));
+    expect(v1Result.sourceVersion).toBe(1);
+    expect(v1Result.targetVersion).toBe(3);
+    expect(v1Result.counts.mediaAssets).toBe(0);
+
+    const v2Backup = {
+      format: BACKUP_FORMAT,
+      version: 2,
+      exportedAt: "2026-07-19T00:00:00.000Z",
+      databaseVersion: 10,
+      data: {
+        ...Object.fromEntries(
+          BACKUP_TABLE_NAMES
+            .filter((name) => name !== "mediaAssets")
+            .map((name) => [name, []]),
+        ),
+        academicPeriods: [{ id: "period-1", name: "2026/2027", startDate: "2026-07-01", endDate: "2027-06-30", isActive: true }],
+      },
+    };
+    const v2Result = await BackupService.restoreExportPayload(JSON.stringify(v2Backup));
+    expect(v2Result.sourceVersion).toBe(2);
+    expect(v2Result.targetVersion).toBe(3);
+    expect(v2Result.counts.mediaAssets).toBe(0);
   });
 });

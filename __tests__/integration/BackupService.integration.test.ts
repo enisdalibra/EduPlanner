@@ -8,6 +8,9 @@ import {
 } from '@/services/BackupService';
 import { deleteTestDatabase, resetTestDatabase } from './testDatabase';
 
+const TEST_ASSET_ID = '550e8400-e29b-41d4-a716-446655440001';
+const TEST_PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+
 async function seedEveryTable(): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     await db.profile.add({ id: 'profile-1', name: 'Guru', school: 'SMA 1' });
@@ -45,7 +48,7 @@ async function seedEveryTable(): Promise<void> {
       taughtClassIds: [],
       subjectId: 'subject-1',
       title: 'Materi',
-      content: 'Isi materi',
+      content: `Isi materi\n\n![Diagram](asset://${TEST_ASSET_ID})`,
       type: 'materi',
       createdAt: new Date('2026-07-19T01:02:03.000Z'),
     });
@@ -83,6 +86,15 @@ async function seedEveryTable(): Promise<void> {
       dayOfWeek: 1,
       startDate: '2026-07-19',
       notificationEarlyMinutes: 10,
+    });
+    await db.mediaAssets.add({
+      id: TEST_ASSET_ID,
+      mimeType: 'image/png',
+      width: 640,
+      height: 480,
+      sizeBytes: TEST_PNG_BYTES.byteLength,
+      blob: new Blob([TEST_PNG_BYTES], { type: 'image/png' }),
+      createdAt: new Date('2026-07-19T05:06:07.000Z'),
     });
   });
 }
