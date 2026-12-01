@@ -255,7 +255,7 @@ export function MaterialEditView() {
         >
           <Icon
             name={imageInsert.isProcessing ? "sync" : "add_photo_alternate"}
-            className={cn("w-4 h-4", imageInsert.isProcessing && "animate-spin")}
+            className={cn("w-4 h-4", imageInsert.isProcessing && "motion-safe:animate-spin")}
           />
           <span className="hidden md:inline">
             {imageInsert.isProcessing ? t("notesPage.insertingImage") : t("notesPage.insertImage")}

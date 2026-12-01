@@ -24,7 +24,6 @@ export interface UseLocalImageInsertOptions {
   disabled?: boolean;
   maxLength?: number;
   onAfterInsert?: () => void;
-  saveAsset?: (file: Blob) => Promise<LocalImageAsset>;
 }
 
 export interface UseLocalImageInsertReturn {
@@ -53,7 +52,6 @@ export function useLocalImageInsert({
   disabled = false,
   maxLength = INPUT_LIMITS.noteContent,
   onAfterInsert,
-  saveAsset = saveLocalImageAsset,
 }: UseLocalImageInsertOptions): UseLocalImageInsertReturn {
   const { t } = useTranslation();
 
@@ -101,7 +99,7 @@ export function useLocalImageInsert({
 
         for (const file of fileList) {
           try {
-            const asset = await saveAsset(file);
+            const asset = await saveLocalImageAsset(file);
             inserted.push({
               asset,
               markdown: buildLocalImageMarkdown(asset.id, file.name, fallbackAlt),
@@ -115,21 +113,20 @@ export function useLocalImageInsert({
           return inserted.map((entry) => entry.asset);
         }
 
+        let committedAssets: LocalImageAsset[] = [];
+
         if (inserted.length > 0) {
           const snippet = inserted.map((entry) => entry.markdown).join('\n\n');
           const currentContent = latestContentRef.current;
-          const start = capturedSelection
-            ? Math.min(capturedSelection.start, currentContent.length)
-            : currentContent.length;
-          const end = capturedSelection
-            ? Math.min(Math.max(capturedSelection.end, start), currentContent.length)
-            : start;
+          const start = capturedSelection?.start ?? currentContent.length;
+          const end = capturedSelection?.end ?? start;
 
           const next = insertMarkdownAtSelection(currentContent, snippet, start, end);
           if (next.content.length > maxLength) {
             void deleteLocalImageAssets(inserted.map((entry) => entry.asset.id)).catch(() => {});
             errorKeys.add('notesPage.imageErrorContentLimit');
           } else {
+            committedAssets = inserted.map((entry) => entry.asset);
             latestContentRef.current = next.content;
             setContent(next.content);
             onAfterInsert?.();
@@ -154,7 +151,7 @@ export function useLocalImageInsert({
           toast.error(t(key));
         }
 
-        return inserted.map((entry) => entry.asset);
+        return committedAssets;
       } finally {
         if (loadingToastId !== undefined) {
           toast.dismiss?.(loadingToastId);
@@ -165,7 +162,7 @@ export function useLocalImageInsert({
         }
       }
     },
-    [disabled, maxLength, onAfterInsert, saveAsset, setContent, t, textareaRef],
+    [disabled, maxLength, onAfterInsert, setContent, t, textareaRef],
   );
 
   const openFilePicker = useCallback(() => {
@@ -205,6 +202,7 @@ export function useLocalImageInsert({
     (event: React.DragEvent<HTMLElement>) => {
       if (disabled || !hasFileDrag(event.dataTransfer)) return;
       event.preventDefault();
+      if (isProcessingRef.current) return;
       dragDepthRef.current += 1;
       setIsDraggingOver(true);
     },
@@ -215,8 +213,14 @@ export function useLocalImageInsert({
     (event: React.DragEvent<HTMLElement>) => {
       if (disabled || !hasFileDrag(event.dataTransfer)) return;
       event.preventDefault();
+      if (isProcessingRef.current) {
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = 'none';
+        }
+        return;
+      }
       if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = isProcessingRef.current ? 'none' : 'copy';
+        event.dataTransfer.dropEffect = 'copy';
       }
       if (!isDraggingOver) {
         setIsDraggingOver(true);

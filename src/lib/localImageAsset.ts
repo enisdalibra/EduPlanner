@@ -10,6 +10,15 @@ export const ALLOWED_LOCAL_IMAGE_MIMES: readonly LocalImageMime[] = [
   'image/webp',
 ] as const;
 
+export const IMAGE_LAYOUT_KEYWORDS: ReadonlySet<string> = new Set([
+  'kiri',
+  'left',
+  'kanan',
+  'right',
+  'center',
+  'tengah',
+]);
+
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_LOCAL_IMAGE_MIMES);
 const ASSET_URI_RE = /^asset:\/\/([a-zA-Z0-9_-]+)$/i;
 

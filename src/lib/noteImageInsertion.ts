@@ -1,13 +1,13 @@
 import {
   ALLOWED_LOCAL_IMAGE_MIMES,
   buildAssetUri,
+  IMAGE_LAYOUT_KEYWORDS,
   LocalImageError,
 } from '@/lib/localImageAsset';
 
 export const LOCAL_IMAGE_ACCEPT = ALLOWED_LOCAL_IMAGE_MIMES.join(',');
 
 const IMAGE_EXTENSION_RE = /\.(?:png|jpe?g|webp)$/i;
-const LAYOUT_KEYWORDS = new Set(['kiri', 'left', 'kanan', 'right', 'center', 'tengah']);
 
 /**
  * Sanitizes a filename into a safe Markdown alt-text label that will not break
@@ -23,14 +23,14 @@ export function formatLocalImageAlt(
 
   const stripped = raw.replace(IMAGE_EXTENSION_RE, '').trim();
   const candidate =
-    stripped && !LAYOUT_KEYWORDS.has(stripped.toLowerCase()) ? stripped : raw;
+    stripped && !IMAGE_LAYOUT_KEYWORDS.has(stripped.toLowerCase()) ? stripped : raw;
 
   const sanitized = candidate
     .replace(/[\[\]|\\\r\n]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (!sanitized || LAYOUT_KEYWORDS.has(sanitized.toLowerCase())) {
+  if (!sanitized || IMAGE_LAYOUT_KEYWORDS.has(sanitized.toLowerCase())) {
     return safeFallback;
   }
 

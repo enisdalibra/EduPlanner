@@ -102,12 +102,20 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     const file = makePngFile('diagram-sel.png');
     fireEvent.change(fileInput, { target: { files: [file] } });
 
+    let firstAssetId = '';
     await waitFor(async () => {
       const assets = await db.mediaAssets.toArray();
       expect(assets).toHaveLength(1);
+      firstAssetId = assets[0].id;
       expect(textarea.value).toBe(
-        `Paragraf awal\n\n![diagram-sel](asset://${assets[0].id})\n\nParagraf akhir`,
+        `Paragraf awal\n\n![diagram-sel](asset://${firstAssetId})\n\nParagraf akhir`,
       );
+    });
+
+    const expectedCursor = `Paragraf awal\n\n![diagram-sel](asset://${firstAssetId})`.length;
+    await waitFor(() => {
+      expect(textarea.selectionStart).toBe(expectedCursor);
+      expect(textarea.selectionEnd).toBe(expectedCursor);
     });
 
     // Input value must be reset in finally so selecting the same file again still fires onChange
@@ -282,7 +290,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     toBlobSpy.mockRestore();
   });
 
-  it('locks duplicate upload interactions while an image is still processing', async () => {
+  it('locks duplicate image insertion interactions while a Local Image Asset is still processing', async () => {
     let resolveBitmap!: (bitmap: ImageBitmap) => void;
     globalThis.createImageBitmap = vi.fn(
       () =>
@@ -295,10 +303,11 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     const textarea = (await screen.findByPlaceholderText(
       /Tulis materi ajar Anda/i,
     )) as HTMLTextAreaElement;
+    const dropZone = textarea.parentElement as HTMLElement;
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const insertButton = screen.getByRole('button', { name: /Sisipkan Gambar/i });
 
-    // Start first upload
+    // Start first Local Image Asset insertion
     fireEvent.change(fileInput, { target: { files: [makePngFile('pertama.png')] } });
 
     await waitFor(() => {
@@ -306,8 +315,14 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
       expect(insertButton).toHaveAttribute('aria-busy', 'true');
     });
 
-    // Attempt second upload via paste while locked — must be ignored
+    // Dragging files while locked must not activate the drop-target overlay
     const secondFile = makePngFile('kedua.png');
+    fireEvent.dragEnter(dropZone, {
+      dataTransfer: { types: ['Files'], files: [secondFile] },
+    });
+    expect(dropZone).not.toHaveAttribute('data-dragging-image');
+
+    // Attempt second insertion via paste while locked — must be ignored
     fireEvent.paste(textarea, {
       clipboardData: {
         items: [{ kind: 'file', type: 'image/png', getAsFile: () => secondFile }],
@@ -315,7 +330,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
       },
     });
 
-    // Resolve first upload
+    // Resolve first insertion
     resolveBitmap({ width: 400, height: 300, close: vi.fn() } as unknown as ImageBitmap);
 
     await waitFor(async () => {

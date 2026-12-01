@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { isAssetUri, parseAssetUri } from "@/lib/localImageAsset";
+import { IMAGE_LAYOUT_KEYWORDS, isAssetUri, parseAssetUri } from "@/lib/localImageAsset";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
 import { getLocalImageAsset } from "@/services/MediaAssetService";
@@ -21,7 +21,6 @@ import { getLocalImageAsset } from "@/services/MediaAssetService";
 //   "center|Gambar penuh"         → centered block,             caption "Gambar penuh"
 //   "Gambar biasa"                → centered (default),          caption "Gambar biasa"
 
-const LAYOUT_KEYWORDS = new Set(['kiri', 'left', 'kanan', 'right', 'center', 'tengah']);
 const SIZE_RE = /^\d+(px|%)?$/i;
 
 type Layout = 'left' | 'right' | 'center' | null;
@@ -46,7 +45,7 @@ export function parseImageAlt(alt: string): ParsedAlt {
     const lower = part.toLowerCase();
 
     // First: try to consume a layout keyword
-    if (!layoutConsumed && LAYOUT_KEYWORDS.has(lower)) {
+    if (!layoutConsumed && IMAGE_LAYOUT_KEYWORDS.has(lower)) {
       if (lower === 'kiri' || lower === 'left')    layout = 'left';
       else if (lower === 'kanan' || lower === 'right') layout = 'right';
       else                                          layout = 'center';
