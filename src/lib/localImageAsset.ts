@@ -1,4 +1,5 @@
 import type { LocalImageMime } from '@/db/database';
+import { iterateMarkdownLines } from '@/lib/markdownFence';
 
 export const ASSET_URI_PREFIX = 'asset://';
 export const MAX_LOCAL_IMAGE_DIMENSION = 1600;
@@ -21,6 +22,9 @@ export const IMAGE_LAYOUT_KEYWORDS: ReadonlySet<string> = new Set([
 
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_LOCAL_IMAGE_MIMES);
 const ASSET_URI_RE = /^asset:\/\/([a-zA-Z0-9_-]+)$/i;
+const MARKDOWN_IMAGE_RE =
+  /!\[(?:\\.|[^\]\\])*\]\(\s*(?:<([^<>\r\n]+)>|([^\s()]+))(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)/g;
+const OBSIDIAN_IMAGE_RE = /!\[\[([^\]\r\n]+)\]\]/g;
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 const JPEG_MAGIC = [0xff, 0xd8, 0xff] as const;
@@ -81,6 +85,51 @@ export function isAssetUri(src: string): boolean {
 
 export function buildAssetUri(id: string): string {
   return `${ASSET_URI_PREFIX}${id}`;
+}
+
+function stripFencedCodeBlocks(content: string): string {
+  if (!content.includes('```') && !content.includes('~~~')) {
+    return content;
+  }
+  const lines: string[] = [];
+  for (const { line, inFence } of iterateMarkdownLines(content)) {
+    lines.push(inFence ? '' : line);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Extracts all unique valid Local Image Asset IDs referenced in Markdown content.
+ * Supports both standard Markdown images (`![alt](asset://<uuid>)`) and
+ * Obsidian embed syntax (`![[asset://<uuid>|...]]`), while ignoring fenced code blocks
+ * and malformed/non-asset references.
+ */
+export function extractAssetReferences(content: string | null | undefined): Set<string> {
+  const referencedIds = new Set<string>();
+  if (!content) return referencedIds;
+
+  const scannable = stripFencedCodeBlocks(content);
+
+  MARKDOWN_IMAGE_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = MARKDOWN_IMAGE_RE.exec(scannable)) !== null) {
+    const rawDestination = match[1] ?? match[2] ?? '';
+    const assetId = parseAssetUri(rawDestination);
+    if (assetId) {
+      referencedIds.add(assetId);
+    }
+  }
+
+  OBSIDIAN_IMAGE_RE.lastIndex = 0;
+  while ((match = OBSIDIAN_IMAGE_RE.exec(scannable)) !== null) {
+    const firstPart = match[1].split('|')[0] ?? '';
+    const assetId = parseAssetUri(firstPart);
+    if (assetId) {
+      referencedIds.add(assetId);
+    }
+  }
+
+  return referencedIds;
 }
 
 function matchesAt(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {

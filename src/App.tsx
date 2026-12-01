@@ -1,10 +1,11 @@
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout";
 import { ThemeProvider } from "./hooks/useTheme";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { RouteLoader } from "./components/ui/RouteLoader";
 import { PwaUpdatePrompt } from "./components/pwa/PwaUpdatePrompt";
+import { sweepExpiredOrphanAssets } from "./services/MediaAssetService";
 import {
   AboutView,
   AttendanceView,
@@ -29,6 +30,30 @@ import {
 } from "./routes/lazyRoutes";
 
 export default function App() {
+  useEffect(() => {
+    let cancelled = false;
+    const runSweep = () => {
+      if (cancelled) return;
+      void sweepExpiredOrphanAssets().catch((err) => {
+        console.warn("[MediaAssetService] Background orphan sweep failed:", err);
+      });
+    };
+
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(runSweep, { timeout: 5000 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timerId = globalThis.setTimeout(runSweep, 1500);
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timerId);
+    };
+  }, []);
+
   return (
     <ThemeProvider defaultTheme="system" storageKey="ais-theme">
       <HashRouter>

@@ -4,8 +4,11 @@ import { EduPlannerDB } from '@/db/database';
 import {
   deleteLocalImageAsset,
   deleteLocalImageAssets,
+  deleteUnreferencedLocalImageAssets,
   getLocalImageAsset,
+  ORPHAN_DRAFT_GRACE_PERIOD_MS,
   saveLocalImageAsset,
+  sweepExpiredOrphanAssets,
 } from '@/services/MediaAssetService';
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
@@ -80,6 +83,97 @@ describe('MediaAssetService', () => {
     await deleteLocalImageAssets([first.id, second.id], database);
     expect(await database.mediaAssets.count()).toBe(0);
 
+    database.close();
+  });
+
+  it('deletes only unreferenced candidates and preserves assets referenced by notes', async () => {
+    const database = await createTestDb();
+    const now = new Date('2026-12-01T12:00:00.000Z');
+    const makeAsset = (id: string) => ({
+      id,
+      mimeType: 'image/png' as const,
+      width: 100,
+      height: 100,
+      sizeBytes: PNG_BYTES.length,
+      blob: new Blob([PNG_BYTES], { type: 'image/png' }),
+      createdAt: now,
+    });
+
+    await database.mediaAssets.bulkAdd([
+      makeAsset('asset-orphan'),
+      makeAsset('asset-md-ref'),
+      makeAsset('asset-obsidian-ref'),
+      makeAsset('asset-untouched-draft'),
+    ]);
+    await database.notes.bulkAdd([
+      {
+        id: 'note-1',
+        title: 'Materi 1',
+        content: 'Lihat ![img](asset://asset-md-ref) dan ![[asset://asset-obsidian-ref|kiri]]',
+        type: 'materi',
+        createdAt: now,
+      },
+    ]);
+
+    const deleted = await deleteUnreferencedLocalImageAssets(
+      ['asset-orphan', 'asset-md-ref', 'asset-obsidian-ref'],
+      database,
+    );
+
+    expect(deleted).toEqual(['asset-orphan']);
+    expect(await getLocalImageAsset('asset-orphan', database)).toBeUndefined();
+    expect(await getLocalImageAsset('asset-md-ref', database)).toBeDefined();
+    expect(await getLocalImageAsset('asset-obsidian-ref', database)).toBeDefined();
+    expect(await getLocalImageAsset('asset-untouched-draft', database)).toBeDefined();
+
+    database.close();
+  });
+
+  it('sweeps only unreferenced orphan assets older than the 24-hour draft grace period', async () => {
+    const database = await createTestDb();
+    const nowMs = new Date('2026-12-02T12:00:00.000Z').getTime();
+    const makeAsset = (id: string, ageMs: number) => ({
+      id,
+      mimeType: 'image/png' as const,
+      width: 100,
+      height: 100,
+      sizeBytes: PNG_BYTES.length,
+      blob: new Blob([PNG_BYTES], { type: 'image/png' }),
+      createdAt: new Date(nowMs - ageMs),
+    });
+
+    await database.mediaAssets.bulkAdd([
+      makeAsset('draft-fresh', ORPHAN_DRAFT_GRACE_PERIOD_MS - 60_000), // 23h59m old (< 24h)
+      makeAsset('draft-exact-boundary', ORPHAN_DRAFT_GRACE_PERIOD_MS), // exactly 24h old
+      makeAsset('draft-expired', ORPHAN_DRAFT_GRACE_PERIOD_MS + 1_000), // 24h00m01s old (> 24h)
+      makeAsset('used-old-md', ORPHAN_DRAFT_GRACE_PERIOD_MS * 3), // 72h old, referenced via Markdown
+      makeAsset('used-old-obsidian', ORPHAN_DRAFT_GRACE_PERIOD_MS * 3), // 72h old, referenced via Obsidian
+    ]);
+
+    await database.notes.add({
+      id: 'note-1',
+      title: 'Materi Lama',
+      content: '![a](asset://used-old-md)\n![[asset://used-old-obsidian|40%]]',
+      type: 'materi',
+      createdAt: new Date(nowMs - ORPHAN_DRAFT_GRACE_PERIOD_MS * 3),
+    });
+
+    const swept = await sweepExpiredOrphanAssets({ database, now: nowMs });
+
+    expect(swept).toEqual(['draft-expired']);
+    expect(await getLocalImageAsset('draft-expired', database)).toBeUndefined();
+    expect(await getLocalImageAsset('draft-fresh', database)).toBeDefined();
+    expect(await getLocalImageAsset('draft-exact-boundary', database)).toBeDefined();
+    expect(await getLocalImageAsset('used-old-md', database)).toBeDefined();
+    expect(await getLocalImageAsset('used-old-obsidian', database)).toBeDefined();
+
+    database.close();
+  });
+
+  it('rejects invalid gracePeriodMs or now options in sweepExpiredOrphanAssets', async () => {
+    const database = await createTestDb();
+    await expect(sweepExpiredOrphanAssets({ database, gracePeriodMs: -1 })).rejects.toThrow(RangeError);
+    await expect(sweepExpiredOrphanAssets({ database, now: Number.NaN })).rejects.toThrow(RangeError);
     database.close();
   });
 });

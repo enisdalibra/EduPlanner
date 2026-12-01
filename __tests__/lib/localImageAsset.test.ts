@@ -3,6 +3,7 @@ import {
   buildAssetUri,
   calculateTargetDimensions,
   detectImageMimeFromBytes,
+  extractAssetReferences,
   isAssetUri,
   LocalImageError,
   parseAssetUri,
@@ -46,6 +47,62 @@ describe('localImageAsset', () => {
         expect(isAssetUri(value)).toBe(false);
         expect(parseAssetUri(value)).toBeNull();
       }
+    });
+  });
+
+  describe('extractAssetReferences', () => {
+    it('extracts IDs from standard Markdown and Obsidian image syntaxes', () => {
+      const id1 = '550e8400-e29b-41d4-a716-446655440001';
+      const id2 = '550e8400-e29b-41d4-a716-446655440002';
+      const id3 = '550e8400-e29b-41d4-a716-446655440003';
+      const id4 = '550e8400-e29b-41d4-a716-446655440004';
+      const id5 = '550e8400-e29b-41d4-a716-446655440005';
+      const id6 = '550e8400-e29b-41d4-a716-446655440006';
+
+      const markdown = [
+        `![Diagram Sel](asset://${id1})`,
+        `![kiri|40%|Caption](asset://${id2} "Judul Gambar")`,
+        `![](<asset://${id3}>)`,
+        `[![fig \\[1\\]](asset://${id4})](https://example.com)`,
+        `![[asset://${id5}]]`,
+        `![[ asset://${id6} | kanan | 300px | Keterangan ]]`,
+        // Duplicate reference in different syntax should be deduplicated
+        `![[asset://${id1}|left]]`,
+      ].join('\n\n');
+
+      const refs = extractAssetReferences(markdown);
+      expect(refs).toEqual(new Set([id1, id2, id3, id4, id5, id6]));
+    });
+
+    it('ignores invalid references, non-image links, external URLs, and fenced code blocks', () => {
+      const validId = '550e8400-e29b-41d4-a716-446655440099';
+      const markdown = [
+        `asset://bare-text-id`,
+        `[regular link](asset://link-only-id)`,
+        `[[asset://wiki-link-id]]`,
+        `![external](https://example.com/photo.png)`,
+        `![empty](asset://)`,
+        `![traversal](asset://../secret)`,
+        `![slash](asset://foo/bar)`,
+        `![query](asset://foo?x=1)`,
+        `![space](asset://has space)`,
+        `![[asset://]]`,
+        `![[asset://foo/bar|left]]`,
+        `![[asset://has space|left]]`,
+        '```markdown',
+        `![in-backtick-fence](asset://fenced-backtick-id)`,
+        `![[asset://fenced-obsidian-id|left]]`,
+        '```',
+        '~~~',
+        `![in-tilde-fence](asset://fenced-tilde-id)`,
+        '~~~',
+        `![valid](asset://${validId})`,
+      ].join('\n');
+
+      expect(extractAssetReferences(markdown)).toEqual(new Set([validId]));
+      expect(extractAssetReferences('')).toEqual(new Set());
+      expect(extractAssetReferences(undefined)).toEqual(new Set());
+      expect(extractAssetReferences(null)).toEqual(new Set());
     });
   });
 
