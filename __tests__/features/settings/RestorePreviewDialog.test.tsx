@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RestorePreviewDialog } from "@/features/settings/components/RestorePreviewDialog";
 import {
   BACKUP_TABLE_NAMES,
+  BACKUP_VERSION,
   type BackupInspection,
   type RecoverySnapshot,
 } from "@/services/BackupService";
@@ -15,7 +16,7 @@ const counts = Object.fromEntries(
 const legacyInspection: BackupInspection = {
   source: "legacy",
   sourceVersion: 0,
-  targetVersion: 2,
+  targetVersion: BACKUP_VERSION,
   warnings: [{
     code: "initialized-empty-table",
     table: "schedules",
@@ -48,7 +49,8 @@ describe("RestorePreviewDialog", () => {
 
     expect(screen.getByText("Tinjau Restore Backup")).toBeInTheDocument();
     expect(screen.getByText("Format legacy")).toBeInTheDocument();
-    expect(screen.getByText("0 → 2")).toBeInTheDocument();
+    expect(screen.getByText(`0 → ${BACKUP_VERSION}`)).toBeInTheDocument();
+    expect(screen.getByText("Aset gambar lokal")).toBeInTheDocument();
     expect(screen.getByText("Valid")).toBeInTheDocument();
     expect(screen.getByText(/Tabel Jadwal tidak tersedia/)).toBeInTheDocument();
     expect(screen.getAllByText(/^\d+$/)).toHaveLength(BACKUP_TABLE_NAMES.length + 1);

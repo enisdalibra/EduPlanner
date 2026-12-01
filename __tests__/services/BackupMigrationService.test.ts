@@ -39,7 +39,9 @@ function currentEnvelope(overrides: Record<string, unknown> = {}) {
 describe("BackupMigrationService", () => {
   it("documents an exact legacy v0 table contract", () => {
     expect([...LEGACY_REQUIRED_TABLES, ...LEGACY_OPTIONAL_TABLES].sort()).toEqual(
-      BACKUP_TABLE_NAMES.filter((name) => name !== 'academicPeriods' && name !== 'classEnrollments').sort(),
+      BACKUP_TABLE_NAMES.filter(
+        (name) => name !== "academicPeriods" && name !== "classEnrollments" && name !== "mediaAssets",
+      ).sort(),
     );
   });
 
@@ -112,6 +114,49 @@ describe("BackupMigrationService", () => {
     expect(() => BackupMigrationService.migrate({ classes: [] })).toThrow(
       /Missing required tables/,
     );
+  });
+
+  it("migrates v1 and v2 envelopes without mediaAssets to v3 with mediaAssets initialized empty", () => {
+    const v1Data = Object.fromEntries(
+      BACKUP_TABLE_NAMES
+        .filter((name) => name !== "academicPeriods" && name !== "classEnrollments" && name !== "mediaAssets")
+        .map((tableName) => [tableName, []]),
+    );
+    const v1Result = BackupMigrationService.migrate(currentEnvelope({
+      version: 1,
+      databaseVersion: 7,
+      data: v1Data,
+    }));
+
+    expect(v1Result.migration).toMatchObject({
+      source: "current",
+      sourceVersion: 1,
+      targetVersion: BACKUP_VERSION,
+      warnings: [],
+      initializedEmptyTables: [],
+    });
+    expect(v1Result.data.mediaAssets).toEqual([]);
+    expect(v1Result.data.academicPeriods).toHaveLength(1);
+
+    const v2Data = Object.fromEntries(
+      BACKUP_TABLE_NAMES
+        .filter((name) => name !== "mediaAssets")
+        .map((tableName) => [tableName, []]),
+    );
+    const v2Result = BackupMigrationService.migrate(currentEnvelope({
+      version: 2,
+      databaseVersion: 10,
+      data: v2Data,
+    }));
+
+    expect(v2Result.migration).toMatchObject({
+      source: "current",
+      sourceVersion: 2,
+      targetVersion: BACKUP_VERSION,
+      warnings: [],
+      initializedEmptyTables: [],
+    });
+    expect(v2Result.data.mediaAssets).toEqual([]);
   });
 
   it("rejects invalid, unsupported, and future versioned envelopes", () => {

@@ -42,6 +42,7 @@ const TABLE_TRANSLATION_KEYS: Record<BackupTableName, string> = {
   schedules: "settings.previewTableSchedules",
   academicPeriods: "settings.previewTableAcademicPeriods",
   classEnrollments: "settings.previewTableClassEnrollments",
+  mediaAssets: "settings.previewTableMediaAssets",
 };
 
 export function RestorePreviewDialog({

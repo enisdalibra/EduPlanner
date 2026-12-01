@@ -671,6 +671,7 @@ export const dict = {
       previewTableSchedules: "Jadwal",
       previewTableAcademicPeriods: "Periode Akademik",
       previewTableClassEnrollments: "Keanggotaan Kelas",
+      previewTableMediaAssets: "Aset gambar lokal",
       successImport: "Data berhasil diimpor!",
       errorImport: "Format file tidak valid atau terjadi kesalahan"
     },
@@ -1537,6 +1538,7 @@ export const dict = {
       previewTableSchedules: "Schedules",
       previewTableAcademicPeriods: "Academic Periods",
       previewTableClassEnrollments: "Class Enrollments",
+      previewTableMediaAssets: "Local image assets",
       successImport: "Data imported successfully!",
       errorImport: "Invalid file format or an error occurred"
     },
