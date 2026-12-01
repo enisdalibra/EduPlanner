@@ -5,7 +5,7 @@ Panduan kerja agen untuk **EduPlanner** (PWA ruang kerja guru *offline-first* be
 ## Context Pointers
 
 - **[GLOSSARY.md](./GLOSSARY.md)** — Baca sebelum menamai simbol, UI copy, atau menulis spesifikasi/tiket; gunakan istilah kanonik dan hindari sinonim terlarang.
-- **[docs/adr/](./docs/adr/)** — Baca ADR terkait sebelum mengubah arsitektur rendering offline (`0001`), Content Zoom (`0002`), atau Local Image Asset & Backup v3 (`0003`).
+- **[docs/adr/](./docs/adr/)** — Baca ADR terkait sebelum mengubah arsitektur rendering offline (`0001`), Content Zoom (`0002`), Local Image Asset & Backup v3 (`0003`), atau Hybrid Document Editor (`0004`).
 - **[design.md](./design.md)** — Baca sebelum membuat atau mengubah komponen UI/layout.
 
 ## Project Invariants
