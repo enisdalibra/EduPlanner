@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useId, useRef } from "react";
+import { useState, useEffect, useMemo, useId, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { getSubjectsForClass } from "@/lib/subjectRelations";
@@ -16,7 +16,7 @@ import {
   type DocumentEditorHandle,
   type DocumentEditorMode,
 } from "@/components/editor/DocumentEditor";
-import { useLocalImageInsert } from "../hooks/useLocalImageInsert";
+import { useDocumentEditorImageInsert } from "../hooks/useDocumentEditorImageInsert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { toast } from "sonner";
@@ -70,39 +70,16 @@ export function JournalsSection({
 
   const titleInputId = useId();
   const scopedClassInputId = useId();
-  const contentRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<DocumentEditorHandle>(null);
 
-  const handleInsertImageSnippet = useCallback(
-    (snippet: string) => {
-      if (editorMode === "visual" && editorRef.current) {
-        editorRef.current.insertMarkdown(snippet);
-        return true;
-      }
-      return false;
-    },
-    [editorMode],
-  );
-
-  const handleAfterImageInsert = useCallback(() => {
-    setEditorMode((current) => (current === "preview" ? "visual" : current));
-  }, []);
-
-  const imageInsert = useLocalImageInsert({
-    textareaRef: contentRef,
+  const imageInsert = useDocumentEditorImageInsert({
+    editorRef,
     content: newContent,
     setContent: setNewContent,
+    editorMode,
+    setEditorMode,
     disabled: readOnly || !isOpen,
-    onInsertSnippet: handleInsertImageSnippet,
-    onAfterInsert: handleAfterImageInsert,
   });
-
-  const handlePasteImageFiles = useCallback(
-    (files: File[]) => {
-      void imageInsert.processFiles(files);
-    },
-    [imageInsert],
-  );
 
   const activeClassId = classId ?? selectedClassId;
 
@@ -166,6 +143,14 @@ export function JournalsSection({
       toast.error(t("notesPage.errorEmptyTitle"));
       return;
     }
+    if (newContent.length > INPUT_LIMITS.noteContent) {
+      toast.error(
+        t("notesPage.errorContentLimit", {
+          max: INPUT_LIMITS.noteContent.toLocaleString(language === "id" ? "id-ID" : "en-US"),
+        }),
+      );
+      return;
+    }
     const cId = classId ?? (selectedClassId === "all" ? undefined : selectedClassId);
     const sId = selectedSubjectId === "none" ? undefined : selectedSubjectId;
 
@@ -179,10 +164,8 @@ export function JournalsSection({
         toast.success(t("notesPage.successSave"));
       }
       setIsOpen(false);
-    } catch (error) {
-      toast.error(t("notesPage.errorSave"), {
-        description: error instanceof Error ? error.message : undefined,
-      });
+    } catch {
+      toast.error(t("notesPage.errorSave"));
     } finally {
       setIsSaving(false);
     }
@@ -240,8 +223,8 @@ export function JournalsSection({
           <DialogHeader className="flex-none px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-700">
             <DialogTitle>{editingId ? t("journalsPage.modalEditTitle") : t("journalsPage.modalNewTitle")}</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 sm:px-6 py-4 gap-4">
-            <div className="flex-none space-y-3">
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 sm:px-6 py-3 sm:py-4 gap-3 sm:gap-4">
+            <div className="flex-none space-y-2.5 sm:space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor={titleInputId}>{t("notesPage.labelTitle")}</Label>
                 <Input
@@ -313,7 +296,7 @@ export function JournalsSection({
               onChange={imageInsert.handleFileInputChange}
             />
 
-            <div className="flex-1 min-h-[260px] sm:min-h-[320px] flex flex-col rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 overflow-hidden">
+            <div className="flex-1 min-h-[160px] max-h-full flex flex-col rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 overflow-hidden">
               <DocumentEditor
                 key={editorSessionKey}
                 ref={editorRef}
@@ -324,18 +307,10 @@ export function JournalsSection({
                 placeholder={t("journalsPage.placeholderContent")}
                 maxLength={INPUT_LIMITS.noteContent}
                 disabled={readOnly || !isOpen}
-                minHeightClassName="min-h-[200px]"
+                minHeightClassName="min-h-[140px] sm:min-h-[200px]"
                 contentMaxWidthClassName="max-w-none"
                 previewMaxWidthClassName="max-w-none"
-                textareaRef={contentRef}
-                onPasteImageFiles={handlePasteImageFiles}
-                onPickLocalImage={imageInsert.openFilePicker}
-                isInsertingLocalImage={imageInsert.isProcessing}
-                isDraggingImage={imageInsert.isDraggingOver}
-                onDragEnter={imageInsert.handleDragEnter}
-                onDragOver={imageInsert.handleDragOver}
-                onDragLeave={imageInsert.handleDragLeave}
-                onDrop={imageInsert.handleDrop}
+                {...imageInsert.editorImageProps}
               />
             </div>
           </div>

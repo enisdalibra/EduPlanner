@@ -123,6 +123,12 @@ describe('JournalsSection', () => {
     expect(await screen.findByRole('heading', { name: 'Edit Catatan' })).toBeInTheDocument();
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
+    // Verify existing Markdown rendered directly in Visual Mode before switching tabs
+    const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
+    expect(visualEditor).toHaveTextContent('Evaluasi Harian');
+    expect(visualEditor).toHaveTextContent('Rumus $a^2 + b^2 = c^2$ sudah dipahami.');
+    expect(visualEditor).toHaveTextContent('Siswa Contoh 01 hadir');
+
     // Verify existing Markdown is preserved in Markdown Source Mode
     fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
     const textarea = screen.getByRole('textbox', {
@@ -215,10 +221,7 @@ describe('JournalsSection', () => {
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
-        'Gagal menyimpan',
-        expect.objectContaining({
-          description: expect.stringContaining(String(INPUT_LIMITS.noteContent)),
-        }),
+        `Isi catatan melebihi batas maksimum ${INPUT_LIMITS.noteContent.toLocaleString('id-ID')} karakter.`,
       );
     });
 

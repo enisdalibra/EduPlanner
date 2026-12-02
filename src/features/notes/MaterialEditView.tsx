@@ -16,7 +16,7 @@ import { Icon } from "@/components/ui/icon";
 import { countQuizQuestions } from "@/lib/quizParser";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { partitionSubjectsForClasses } from "@/lib/subjectRelations";
-import { useLocalImageInsert } from "./hooks/useLocalImageInsert";
+import { useDocumentEditorImageInsert } from "./hooks/useDocumentEditorImageInsert";
 
 // ─── Word counter ─────────────────────────────────────────────────────────────
 
@@ -51,38 +51,15 @@ export function MaterialEditView() {
   const [editorMode, setEditorMode] = useState<DocumentEditorMode>("visual");
   const [initialized, setInitialized] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const contentRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<DocumentEditorHandle>(null);
 
-  const handleInsertImageSnippet = useCallback(
-    (snippet: string) => {
-      if (editorMode === "visual" && editorRef.current) {
-        editorRef.current.insertMarkdown(snippet);
-        return true;
-      }
-      return false;
-    },
-    [editorMode],
-  );
-
-  const handleAfterImageInsert = useCallback(() => {
-    setEditorMode((current) => (current === "preview" ? "visual" : current));
-  }, []);
-
-  const imageInsert = useLocalImageInsert({
-    textareaRef: contentRef,
+  const imageInsert = useDocumentEditorImageInsert({
+    editorRef,
     content,
     setContent,
-    onInsertSnippet: handleInsertImageSnippet,
-    onAfterInsert: handleAfterImageInsert,
+    editorMode,
+    setEditorMode,
   });
-
-  const handlePasteImageFiles = useCallback(
-    (files: File[]) => {
-      void imageInsert.processFiles(files);
-    },
-    [imageInsert],
-  );
 
   const insertQuizTemplate = useCallback(() => {
     const questionNumber = countQuizQuestions(content) + 1;
@@ -381,16 +358,8 @@ export function MaterialEditView() {
         maxLength={INPUT_LIMITS.noteContent}
         isDark={isDark}
         autoFocus
-        textareaRef={contentRef}
-        onPasteImageFiles={handlePasteImageFiles}
         enableQuizTemplate
-        onPickLocalImage={imageInsert.openFilePicker}
-        isInsertingLocalImage={imageInsert.isProcessing}
-        isDraggingImage={imageInsert.isDraggingOver}
-        onDragEnter={imageInsert.handleDragEnter}
-        onDragOver={imageInsert.handleDragOver}
-        onDragLeave={imageInsert.handleDragLeave}
-        onDrop={imageInsert.handleDrop}
+        {...imageInsert.editorImageProps}
       />
 
       {/* ── Status bar ── */}
