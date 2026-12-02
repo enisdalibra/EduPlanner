@@ -35,6 +35,14 @@ function renderMaterialEdit(route: string) {
   );
 }
 
+async function selectInsertMenuItem(name: RegExp, triggerName = /Sisipkan elemen/i) {
+  await waitFor(() => {
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: triggerName }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('MaterialEditView multi-class and subject assignment', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -141,16 +149,19 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     expect(archivedBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('supports title editing, Quiz Template insertion, word count, and Ctrl+S save in Visual Mode', async () => {
+  it('supports title editing, Quiz Template insertion via Insert menu, word count, and Ctrl+S save in Visual Mode', async () => {
     renderMaterialEdit('/materials/new');
 
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
+    // Header shortcut buttons for image and quiz are removed in favor of the Insert (+) menu
+    expect(screen.queryByRole('button', { name: 'Sisipkan Gambar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sisipkan Kuis' })).not.toBeInTheDocument();
+
     const titleInput = screen.getByRole('textbox', { name: 'Judul' });
     fireEvent.change(titleInput, { target: { value: 'Bab 1 - Ekosistem' } });
 
-    const insertQuizBtn = screen.getByRole('button', { name: 'Sisipkan Kuis' });
-    fireEvent.click(insertQuizBtn);
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       const wordCounter = screen.getByText(/kata$/);
@@ -173,13 +184,12 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     });
   });
 
-  it('inserts consecutive Quiz Templates at top-level via header button in Visual Mode', async () => {
+  it('inserts consecutive Quiz Templates at top-level via Insert menu in Visual Mode', async () => {
     renderMaterialEdit('/materials/new');
 
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
-    const insertQuizBtn = screen.getByRole('button', { name: 'Sisipkan Kuis' });
-    fireEvent.click(insertQuizBtn);
+    await selectInsertMenuItem(/Template Kuis/i);
 
     const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
     await waitFor(() => {
@@ -187,7 +197,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     });
 
     // Cursor is now inside the bulletList of Soal 1; inserting a second quiz must stay top-level
-    fireEvent.click(insertQuizBtn);
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('Soal 2');

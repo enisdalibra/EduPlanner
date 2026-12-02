@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { addStudentsBulk, createStudent } from "@/features/students/api";
@@ -29,9 +29,22 @@ import { cn } from "@/lib/utils";
 import { useTimerStore } from "@/store/timerStore";
 import { INPUT_LIMITS } from "@/lib/validation";
 
+const VALID_CLASS_DETAIL_TABS = new Set([
+  "materials",
+  "schedules",
+  "students",
+  "attendance",
+  "timelog",
+  "journals",
+  "evaluations",
+]);
+
 export function ClassDetailView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const initialTab = requestedTab && VALID_CLASS_DETAIL_TABS.has(requestedTab) ? requestedTab : "materials";
   const { t, language } = useTranslation();
   const currentLocale = language === 'id' ? localeId : localeEn;
   
@@ -177,7 +190,7 @@ export function ClassDetailView() {
         </div>
       </div>
 
-      <Tabs defaultValue="materials" className="w-full">
+      <Tabs defaultValue={initialTab} className="w-full">
         <TabsList className="mb-6 max-w-full overflow-x-auto">
           <TabsTrigger value="materials">
             <Icon name="menu_book" className="w-4 h-4" /> {t('classDetail.tabMaterials')}

@@ -1,23 +1,14 @@
-import { useState, useEffect, useMemo, useId, useRef } from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
-import { getSubjectsForClass } from "@/lib/subjectRelations";
-import { createNote, deleteNote, getNotes, getNotesByClass, updateNote } from "../api";
+import { deleteNote, getNotes, getNotesByClass } from "../api";
 import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { ContentZoomControls } from "@/components/ui/ContentZoomControls";
 import { useContentZoom } from "@/hooks/useContentZoom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DocumentEditor,
-  type DocumentEditorHandle,
-  type DocumentEditorMode,
-} from "@/components/editor/DocumentEditor";
-import { useDocumentEditorImageInsert } from "../hooks/useDocumentEditorImageInsert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -26,12 +17,11 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { NoteService } from "@/services/NoteService";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
-import { INPUT_LIMITS } from "@/lib/validation";
 
 interface JournalsSectionProps {
   /** When set, scopes displayed journals and new/edited journals strictly to this class. */
   classId?: string;
-  /** Optional display name of the scoped class so the dialog can prefill immediately without waiting on IndexedDB. */
+  /** Optional display name of the scoped class so the editor can prefill immediately without waiting on IndexedDB. */
   scopedClassName?: string;
   /** When true, disables creating, editing, and deleting journals (e.g. archived class). */
   readOnly?: boolean;
@@ -45,6 +35,7 @@ export function JournalsSection({
   readOnly = false,
   embedded = false,
 }: JournalsSectionProps) {
+  const navigate = useNavigate();
   const notes = useLiveQuery(
     () => (classId ? getNotesByClass(classId, "guru") : getNotes("guru")),
     [classId]
@@ -52,123 +43,37 @@ export function JournalsSection({
   const classes = useLiveQuery(() => db.classes.filter((cls) => !cls.archivedAt).toArray());
   const scopedClass = useLiveQuery(() => (classId ? db.classes.get(classId) : undefined), [classId]);
   const subjects = useLiveQuery(() => db.subjects.toArray());
-  const enrollments = useLiveQuery(() => db.classEnrollments.toArray());
 
   const { t, language } = useTranslation();
   const currentLocale = language === "id" ? localeId : localeEn;
-
-  // Edit/Create Dialog
-  const [isOpen, setIsOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editorSessionKey, setEditorSessionKey] = useState(0);
-  const [newTitle, setNewTitle] = useState("");
-  const [newContent, setNewContent] = useState("");
-  const [selectedClassId, setSelectedClassId] = useState<string>(classId ?? "all");
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("none");
-  const [editorMode, setEditorMode] = useState<DocumentEditorMode>("visual");
-  const [isSaving, setIsSaving] = useState(false);
-
-  const titleInputId = useId();
-  const scopedClassInputId = useId();
-  const editorRef = useRef<DocumentEditorHandle>(null);
-
-  const imageInsert = useDocumentEditorImageInsert({
-    editorRef,
-    content: newContent,
-    setContent: setNewContent,
-    editorMode,
-    setEditorMode,
-    disabled: readOnly || !isOpen,
-  });
-
-  const activeClassId = classId ?? selectedClassId;
-
-  // Filter subjects that have at least one student from the selected class assigned to them
-  const availableSubjects = useMemo(() => {
-    if (activeClassId === "all" || !subjects || !enrollments) return subjects || [];
-    return getSubjectsForClass(subjects, activeClassId, enrollments);
-  }, [subjects, activeClassId, enrollments]);
-
-  // Reset subject if not available for this class
-  useEffect(() => {
-    if (activeClassId !== "all" && selectedSubjectId !== "none" && subjects && enrollments) {
-      if (!availableSubjects.some((s) => s.id === selectedSubjectId)) {
-        setSelectedSubjectId("none");
-      }
-    }
-  }, [activeClassId, availableSubjects, selectedSubjectId, subjects, enrollments]);
 
   // View Dialog
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const contentZoom = useContentZoom("reader", { enabled: isViewOpen });
 
-  const openNewDialog = () => {
+  const resolvedScopedClassName = scopedClassName ?? scopedClass?.name ?? "";
+
+  const openNewEditor = () => {
     if (readOnly) return;
-    setEditingId(null);
-    setEditorSessionKey((k) => k + 1);
-    setNewTitle("");
-    setNewContent("");
-    setSelectedClassId(classId ?? "all");
-    setSelectedSubjectId("none");
-    setEditorMode("visual");
-    setIsOpen(true);
+    const query = classId ? `?classId=${encodeURIComponent(classId)}` : "";
+    navigate(`/journals/new${query}`, {
+      state: classId ? { scopedClassName: resolvedScopedClassName } : undefined,
+    });
   };
 
-  const openEditDialog = (noteId: string) => {
+  const openEditEditor = (noteId: string) => {
     if (readOnly) return;
-    const note = notes?.find((n) => n.id === noteId);
-    if (note) {
-      setEditingId(note.id);
-      setEditorSessionKey((k) => k + 1);
-      setNewTitle(note.title);
-      setNewContent(note.content);
-      setSelectedClassId(classId ?? note.classId ?? "all");
-      setSelectedSubjectId(note.subjectId || "none");
-      setEditorMode("visual");
-
-      setIsViewOpen(false);
-      setIsOpen(true);
-    }
+    setIsViewOpen(false);
+    const query = classId ? `?classId=${encodeURIComponent(classId)}` : "";
+    navigate(`/journals/${noteId}/edit${query}`, {
+      state: classId ? { scopedClassName: resolvedScopedClassName } : undefined,
+    });
   };
 
   const openViewDialog = (noteId: string) => {
     setViewingId(noteId);
     setIsViewOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (readOnly || isSaving) return;
-    if (!newTitle.trim()) {
-      toast.error(t("notesPage.errorEmptyTitle"));
-      return;
-    }
-    if (newContent.length > INPUT_LIMITS.noteContent) {
-      toast.error(
-        t("notesPage.errorContentLimit", {
-          max: INPUT_LIMITS.noteContent.toLocaleString(language === "id" ? "id-ID" : "en-US"),
-        }),
-      );
-      return;
-    }
-    const cId = classId ?? (selectedClassId === "all" ? undefined : selectedClassId);
-    const sId = selectedSubjectId === "none" ? undefined : selectedSubjectId;
-
-    setIsSaving(true);
-    try {
-      if (editingId) {
-        await updateNote(editingId, { title: newTitle, content: newContent, classId: cId, subjectId: sId });
-        toast.success(t("notesPage.successUpdate"));
-      } else {
-        await createNote(newTitle, newContent, "guru", cId, sId);
-        toast.success(t("notesPage.successSave"));
-      }
-      setIsOpen(false);
-    } catch {
-      toast.error(t("notesPage.errorSave"));
-    } finally {
-      setIsSaving(false);
-    }
   };
 
   const handleDelete = async (id: string) => {
@@ -179,8 +84,6 @@ export function JournalsSection({
       toast.success(t("notesPage.successDelete"));
     }
   };
-
-  const resolvedScopedClassName = scopedClassName ?? scopedClass?.name ?? "";
 
   const resolveClassName = (noteClassId?: string) => {
     if (!noteClassId) return null;
@@ -199,7 +102,7 @@ export function JournalsSection({
           <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
             <Icon name="edit_note" className="w-5 h-5 text-primary" /> {t("classDetail.tabJournals")}
           </h3>
-          <Button onClick={openNewDialog} disabled={readOnly} className="shadow-lg shadow-primary/20">
+          <Button onClick={openNewEditor} disabled={readOnly} className="shadow-lg shadow-primary/20">
             <Icon name="add" className="w-4 h-4 mr-2" />
             {t("journalsPage.btnNew")}
           </Button>
@@ -210,120 +113,12 @@ export function JournalsSection({
             <h1 className="page-title">{t("journalsPage.title")}</h1>
             <p className="page-description">{t("journalsPage.desc")}</p>
           </div>
-          <Button size="lg" onClick={openNewDialog} disabled={readOnly} className="shadow-lg shadow-primary/20">
+          <Button size="lg" onClick={openNewEditor} disabled={readOnly} className="shadow-lg shadow-primary/20">
             <Icon name="add" className="w-5 h-5 mr-2" />
             {t("journalsPage.btnNew")}
           </Button>
         </div>
       )}
-
-      {/* Create / Edit Dialog */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-4xl w-full h-[90dvh] max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden">
-          <DialogHeader className="flex-none px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-700">
-            <DialogTitle>{editingId ? t("journalsPage.modalEditTitle") : t("journalsPage.modalNewTitle")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 sm:px-6 py-3 sm:py-4 gap-3 sm:gap-4">
-            <div className="flex-none space-y-2.5 sm:space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor={titleInputId}>{t("notesPage.labelTitle")}</Label>
-                <Input
-                  id={titleInputId}
-                  value={newTitle}
-                  maxLength={INPUT_LIMITS.title}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder={t("journalsPage.placeholderTitle")}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor={classId ? scopedClassInputId : undefined}>{t("notesPage.labelClass")}</Label>
-                  {classId ? (
-                    <Input id={scopedClassInputId} value={resolvedScopedClassName} disabled />
-                  ) : (
-                    <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                      <SelectTrigger className="w-full" aria-label={t("notesPage.labelClass")}>
-                        <SelectValue placeholder={t("notesPage.placeholderClass")}>
-                          {selectedClassId === "all"
-                            ? t("notesPage.allClasses")
-                            : classes?.find((c) => c.id === selectedClassId)?.name || t("notesPage.placeholderClass")}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">{t("notesPage.allClasses")}</SelectItem>
-                        {classes?.map((cls) => (
-                          <SelectItem key={cls.id} value={cls.id}>
-                            {cls.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>{t("notesPage.labelSubject")}</Label>
-                  <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
-                    <SelectTrigger className="w-full" aria-label={t("notesPage.labelSubject")}>
-                      <SelectValue placeholder={t("notesPage.placeholderSubject")}>
-                        {selectedSubjectId === "none"
-                          ? t("notesPage.noSubject")
-                          : subjects?.find((s) => s.id === selectedSubjectId)?.name || t("notesPage.placeholderSubject")}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("notesPage.noSubject")}</SelectItem>
-                      {availableSubjects.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-
-            <input
-              ref={imageInsert.fileInputRef}
-              type="file"
-              accept={imageInsert.accept}
-              multiple
-              className="hidden"
-              aria-hidden="true"
-              tabIndex={-1}
-              onChange={imageInsert.handleFileInputChange}
-            />
-
-            <div className="flex-1 min-h-[160px] max-h-full flex flex-col rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 overflow-hidden">
-              <DocumentEditor
-                key={editorSessionKey}
-                ref={editorRef}
-                value={newContent}
-                onChange={setNewContent}
-                mode={editorMode}
-                onModeChange={setEditorMode}
-                placeholder={t("journalsPage.placeholderContent")}
-                maxLength={INPUT_LIMITS.noteContent}
-                disabled={readOnly || !isOpen}
-                minHeightClassName="min-h-[140px] sm:min-h-[200px]"
-                contentMaxWidthClassName="max-w-none"
-                previewMaxWidthClassName="max-w-none"
-                {...imageInsert.editorImageProps}
-              />
-            </div>
-          </div>
-          <DialogFooter className="flex-none px-4 sm:px-6 py-3.5 sm:py-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 m-0">
-            <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={isSaving}>
-              {t("notesPage.btnCancel")}
-            </Button>
-            <Button onClick={handleSave} disabled={readOnly || isSaving} aria-busy={isSaving}>
-              {t("notesPage.btnSave")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* View Dialog */}
       <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
@@ -383,7 +178,7 @@ export function JournalsSection({
                 {t("notesPage.btnClose")}
               </Button>
               {!readOnly && (
-                <Button onClick={() => viewingNote && openEditDialog(viewingNote.id)}>
+                <Button onClick={() => viewingNote && openEditEditor(viewingNote.id)}>
                   <Icon name="edit" className="w-5 h-5 mr-2" /> {t("notesPage.btnEdit")}
                 </Button>
               )}
@@ -413,7 +208,7 @@ export function JournalsSection({
               {embedded ? t("classDetail.createJournalPrompt") : t("journalsPage.emptyStateDesc")}
             </p>
             {embedded && !readOnly && (
-              <Button className="mt-6 shadow-md shadow-primary/10" onClick={openNewDialog}>
+              <Button className="mt-6 shadow-md shadow-primary/10" onClick={openNewEditor}>
                 <Icon name="add" className="w-4 h-4 mr-2" />
                 {t("journalsPage.btnNew")}
               </Button>
@@ -484,7 +279,7 @@ export function JournalsSection({
                             className="text-gray-400 group-hover:text-primary"
                             onClick={(e) => {
                               e.stopPropagation();
-                              openEditDialog(note.id);
+                              openEditEditor(note.id);
                             }}
                           >
                             <Icon name="edit" className="w-4 h-4" />

@@ -101,8 +101,10 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     expect(fileInput.multiple).toBe(true);
 
     const clickSpy = vi.spyOn(fileInput, 'click');
-    const insertButton = screen.getByRole('button', { name: /Sisipkan Gambar/i });
-    fireEvent.click(insertButton);
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+    const pickLocalButton = await screen.findByRole('button', { name: /Pilih dari Perangkat/i });
+    fireEvent.click(pickLocalButton);
     expect(clickSpy).toHaveBeenCalledTimes(1);
 
     const file = makePngFile('diagram-sel.png');
@@ -303,14 +305,12 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     const textarea = await openMarkdownSourceTextarea();
     const dropZone = textarea.closest('[data-document-editor]') as HTMLElement;
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    const insertButton = screen.getByRole('button', { name: /Sisipkan Gambar/i });
 
     // Start first Local Image Asset insertion
     fireEvent.change(fileInput, { target: { files: [makePngFile('pertama.png')] } });
 
     await waitFor(() => {
-      expect(insertButton).toBeDisabled();
-      expect(insertButton).toHaveAttribute('aria-busy', 'true');
+      expect(toast.loading).toHaveBeenCalledTimes(1);
     });
 
     // Dragging files while locked must not activate the drop-target overlay
@@ -332,7 +332,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     resolveBitmap({ width: 400, height: 300, close: vi.fn() } as unknown as ImageBitmap);
 
     await waitFor(async () => {
-      expect(insertButton).not.toBeDisabled();
+      expect(toast.dismiss).toHaveBeenCalledWith('loading-toast-id');
       expect(await db.mediaAssets.count()).toBe(1);
     });
 
