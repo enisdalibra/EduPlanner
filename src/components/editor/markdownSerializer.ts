@@ -389,6 +389,24 @@ function indentWidth(rawIndent: string): number {
   return width;
 }
 
+function stripIndentColumns(line: string, columns: number): string {
+  let removed = 0;
+  let idx = 0;
+  while (idx < line.length && removed < columns) {
+    const ch = line[idx];
+    if (ch === ' ') {
+      removed += 1;
+      idx += 1;
+    } else if (ch === '\t') {
+      removed += 2;
+      idx += 1;
+    } else {
+      break;
+    }
+  }
+  return line.slice(idx);
+}
+
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim();
   const stripped = trimmed.replace(/^\|/, '').replace(/\|$/, '');
@@ -658,7 +676,7 @@ function parseBlocks(lines: string[]): TipTapNode[] {
             break;
           }
           if (nextIndent > baseIndent) {
-            nestedLines.push(nextLine.slice(Math.min(nextLine.length, baseIndent + 2)));
+            nestedLines.push(stripIndentColumns(nextLine, baseIndent + 2));
             i += 1;
             continue;
           }

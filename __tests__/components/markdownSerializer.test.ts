@@ -48,6 +48,22 @@ describe('markdownSerializer round-trip', () => {
     expect(roundTrip(md)).toBe(md);
   });
 
+  it('preserves tab-indented nested list items without stripping list markers', () => {
+    const md = [
+      '- Poin utama',
+      '\t- Sub-poin tab 1',
+      '\t- Sub-poin tab 2',
+      '- Poin kedua',
+    ].join('\n');
+
+    expect(roundTrip(md)).toBe([
+      '- Poin utama',
+      '  - Sub-poin tab 1',
+      '  - Sub-poin tab 2',
+      '- Poin kedua',
+    ].join('\n'));
+  });
+
   it('preserves EduPlanner quiz answer markers [*] without escaping or breaking quizParser', () => {
     const md = [
       '## Soal 1',
