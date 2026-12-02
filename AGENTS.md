@@ -21,15 +21,15 @@ Panduan kerja agen untuk **EduPlanner** (PWA ruang kerja guru *offline-first* be
 - **Triage Label:** `ready-for-agent`
 - **Active Milestone:** `Hybrid Document Editor` (`f320fa7e-39cf-447a-a32c-665d60dd3435`)
 
-Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (saat ini `ENI-131`), lalu sinkronkan detailnya dari Linear via `get_issue`.
+Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas berstatus `Backlog` / `Todo` yang seluruh `Blocked by`-nya sudah `Done` (saat ini `ENI-132`), lalu sinkronkan detailnya dari Linear via `get_issue`.
 
 ### Active Milestone Queue — Hybrid Document Editor
 
 | Issue | Title | Status | Blocked by |
 | --- | --- | --- | --- |
 | `ENI-130` | Core Hybrid Document Editor (Visual / Markdown / Preview) and Material editor integration | Done | — |
-| `ENI-131` *(next)* | Extended Formatting Toolbar, responsive overflow, and rich Insert (+) menu | Backlog | `ENI-130` |
-| `ENI-132` | Adopt Document Editor in Class Journals modal | Backlog | `ENI-130` |
+| `ENI-131` | Extended Formatting Toolbar, responsive overflow, and rich Insert (+) menu | Done | `ENI-130` |
+| `ENI-132` *(next)* | Adopt Document Editor in Class Journals modal | Backlog | `ENI-130` |
 | `ENI-133` | Adopt Document Editor in Evaluations and Quizzes modal | Backlog | `ENI-130`, `ENI-131` |
 
 ## Standard Ticket Workflow
