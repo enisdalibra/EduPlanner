@@ -373,11 +373,18 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
           const snippet = buildQuizTemplate(lastSerializedRef.current, t);
           const parsed = markdownToTipTapDoc(snippet);
           const { $from } = editor.state.selection;
-          // Insert after the enclosing top-level block when the cursor is inside a nested block
-          // (e.g. a bulletList from a previous question) so `## Soal N` stays top-level.
+          // Insert outside enclosing nested blocks (e.g. a bulletList from a previous question)
+          // or top-level headings so `## Soal N` stays top-level without splitting a heading.
           if ($from.depth > 1) {
             const insertPos = $from.after(1);
-            editor.chain().focus().insertContentAt(insertPos, parsed.content).run();
+            editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
+          } else if ($from.depth === 1 && $from.parent.type.name === 'heading') {
+            const isQuestionHeading = $from.parent.attrs?.level === 2;
+            const insertPos =
+              isQuestionHeading || $from.parentOffset === 0
+                ? $from.before(1)
+                : $from.after(1);
+            editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
           } else {
             editor.chain().focus().insertContent(parsed.content).run();
           }

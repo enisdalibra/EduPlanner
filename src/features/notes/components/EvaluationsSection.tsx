@@ -72,7 +72,8 @@ export function EvaluationsSection({
   const [editorMode, setEditorMode] = useState<DocumentEditorMode>("visual");
 
   const titleInputId = useId();
-  const scopedClassInputId = useId();
+  const classFieldId = useId();
+  const subjectFieldId = useId();
   const editorRef = useRef<DocumentEditorHandle>(null);
 
   const imageInsert = useDocumentEditorImageInsert({
@@ -241,12 +242,12 @@ export function EvaluationsSection({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor={classId ? scopedClassInputId : undefined}>{t("notesPage.labelClass")}</Label>
+                  <Label htmlFor={classFieldId}>{t("notesPage.labelClass")}</Label>
                   {classId ? (
-                    <Input id={scopedClassInputId} value={resolvedScopedClassName} disabled />
+                    <Input id={classFieldId} value={resolvedScopedClassName} disabled />
                   ) : (
                     <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                      <SelectTrigger className="w-full" aria-label={t("notesPage.labelClass")}>
+                      <SelectTrigger id={classFieldId} className="w-full" aria-label={t("notesPage.labelClass")}>
                         <SelectValue placeholder={t("notesPage.placeholderClass")}>
                           {selectedClassId === "all"
                             ? t("notesPage.allClasses")
@@ -266,9 +267,9 @@ export function EvaluationsSection({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>{t("notesPage.labelSubject")}</Label>
+                  <Label htmlFor={subjectFieldId}>{t("notesPage.labelSubject")}</Label>
                   <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
-                    <SelectTrigger className="w-full" aria-label={t("notesPage.labelSubject")}>
+                    <SelectTrigger id={subjectFieldId} className="w-full" aria-label={t("notesPage.labelSubject")}>
                       <SelectValue placeholder={t("notesPage.placeholderSubject")}>
                         {selectedSubjectId === "none"
                           ? t("notesPage.noSubject")

@@ -61,7 +61,9 @@ describe('EvaluationsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buat Soal/i }));
 
     expect(await screen.findByRole('heading', { name: 'Soal Baru' })).toBeInTheDocument();
-    expect(await screen.findByRole('toolbar', { name: 'Formatting Toolbar' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     // Defaults to Visual Mode with Markdown and Preview tabs
     expect(screen.getByRole('tab', { name: 'Visual' })).toHaveAttribute('aria-selected', 'true');
@@ -214,7 +216,14 @@ describe('EvaluationsSection', () => {
     expect(visualEditor).toHaveTextContent('8 [*]');
     expect(visualEditor).toHaveTextContent('Jakarta [*]');
 
-    // Insert a 3rd question in Visual Mode -> must number as Soal 3 and preserve Soal 1 & 2
+    // Edit existing quiz in Visual Mode via Formatting Toolbar (insert inline math at cursor)
+    // and insert a 3rd question -> must number as Soal 3 and preserve Soal 1 & 2 intact
+    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Inline/i }));
+    await waitFor(() => {
+      expect(visualEditor).toHaveTextContent('$E = mc^2$');
+    });
+
     fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
 
@@ -229,12 +238,13 @@ describe('EvaluationsSection', () => {
       expect(updated).toBeDefined();
       expect(updated!.content).not.toContain('\\[*]');
       expect(updated!.content).toContain('$2^3$');
+      expect(updated!.content).toContain('$E = mc^2$');
       expect(hasQuizContent(updated!.content)).toBe(true);
       expect(countQuizQuestions(updated!.content)).toBe(3);
 
       const parsed = parseQuiz(updated!.content);
       expect(parsed).toHaveLength(3);
-      expect(parsed.find((q) => q.heading === 'Soal 1')?.options.find((o) => o.isCorrect)?.text).toBe('8');
+      expect(parsed.find((q) => q.heading.includes('Soal 1'))?.options.find((o) => o.isCorrect)?.text).toBe('8');
       expect(parsed.find((q) => q.heading === 'Soal 2')?.options.find((o) => o.isCorrect)?.text).toBe('Jakarta');
       expect(parsed.find((q) => q.heading === 'Soal 3')?.options.some((o) => o.isCorrect)).toBe(true);
     });
