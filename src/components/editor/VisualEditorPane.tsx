@@ -20,6 +20,7 @@ import {
   INLINE_MATH_TEMPLATE,
   buildMermaidTemplate,
   buildQuizTemplate,
+  isLinkShortcut,
 } from './editorHelpers';
 import {
   markdownToTipTapDoc,
@@ -53,8 +54,8 @@ export interface VisualEditorPaneProps {
   contentMaxWidthClassName?: string;
   onPasteImageFiles?: (files: File[]) => void;
   enableQuizTemplate?: boolean;
-  onUploadLocalImage?: () => void;
-  isUploadingLocalImage?: boolean;
+  onPickLocalImage?: () => void;
+  isInsertingLocalImage?: boolean;
   modeSwitcher: React.ReactNode;
 }
 
@@ -71,8 +72,8 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       contentMaxWidthClassName = 'max-w-4xl',
       onPasteImageFiles,
       enableQuizTemplate = false,
-      onUploadLocalImage,
-      isUploadingLocalImage = false,
+      onPickLocalImage,
+      isInsertingLocalImage = false,
       modeSwitcher,
     },
     ref,
@@ -287,8 +288,22 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
             editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
             return;
           }
-          const { empty } = editor.state.selection;
+          const { empty, from, to } = editor.state.selection;
+          const trimmedLabel = label?.trim();
           if (!empty) {
+            const selectedText = editor.state.doc.textBetween(from, to, ' ').trim();
+            if (trimmedLabel && trimmedLabel !== selectedText) {
+              editor
+                .chain()
+                .focus()
+                .insertContent({
+                  type: 'text',
+                  text: trimmedLabel,
+                  marks: [{ type: 'link', attrs: { href: url } }],
+                })
+                .run();
+              return;
+            }
             editor.chain().focus().setLink({ href: url }).run();
             return;
           }
@@ -297,7 +312,7 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
             .focus()
             .insertContent({
               type: 'text',
-              text: label || url,
+              text: trimmedLabel || url,
               marks: [{ type: 'link', attrs: { href: url } }],
             })
             .run();
@@ -356,9 +371,6 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
         insertQuizTemplate: () => {
           insertMarkdown(buildQuizTemplate(lastSerializedRef.current, t));
         },
-        focusEditor: () => {
-          editor?.commands.focus();
-        },
       }),
       [editor, insertMarkdown, t],
     );
@@ -366,7 +378,7 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
     const handleKeyDown = useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (disabled) return;
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
+        if (isLinkShortcut(event)) {
           event.preventDefault();
           setLinkPopoverOpen(true);
         }
@@ -386,8 +398,8 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
               disabled={disabled || !editor}
               controlsId={editorAreaId}
               enableQuizTemplate={enableQuizTemplate}
-              onUploadLocalImage={onUploadLocalImage}
-              isUploadingLocalImage={isUploadingLocalImage}
+              onPickLocalImage={onPickLocalImage}
+              isInsertingLocalImage={isInsertingLocalImage}
               linkPopoverOpen={linkPopoverOpen}
               onLinkPopoverOpenChange={setLinkPopoverOpen}
             />

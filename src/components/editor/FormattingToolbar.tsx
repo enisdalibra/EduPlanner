@@ -22,21 +22,23 @@ export interface FormattingToolbarProps {
   disabled?: boolean;
   controlsId?: string;
   enableQuizTemplate?: boolean;
-  onUploadLocalImage?: () => void;
-  isUploadingLocalImage?: boolean;
+  onPickLocalImage?: () => void;
+  isInsertingLocalImage?: boolean;
   linkPopoverOpen: boolean;
   onLinkPopoverOpenChange: (open: boolean) => void;
 }
 
-type ToolbarTier = 'full' | 'medium' | 'compact';
+type ToolbarTier = 'full' | 'medium' | 'compact' | 'minimal';
 
-const FULL_MIN_WIDTH = 640;
-const MEDIUM_MIN_WIDTH = 410;
+const FULL_MIN_WIDTH = 760;
+const MEDIUM_MIN_WIDTH = 460;
+const COMPACT_MIN_WIDTH = 240;
 
 function resolveTier(width: number): ToolbarTier {
   if (width === 0 || width >= FULL_MIN_WIDTH) return 'full';
   if (width >= MEDIUM_MIN_WIDTH) return 'medium';
-  return 'compact';
+  if (width >= COMPACT_MIN_WIDTH) return 'compact';
+  return 'minimal';
 }
 
 function getToolbarFocusables(container: HTMLElement | null): HTMLElement[] {
@@ -89,8 +91,8 @@ export function FormattingToolbar({
   disabled = false,
   controlsId,
   enableQuizTemplate = false,
-  onUploadLocalImage,
-  isUploadingLocalImage = false,
+  onPickLocalImage,
+  isInsertingLocalImage = false,
   linkPopoverOpen,
   onLinkPopoverOpenChange,
 }: FormattingToolbarProps) {
@@ -235,14 +237,16 @@ export function FormattingToolbar({
     disabled && 'opacity-40 cursor-not-allowed',
   );
 
-  const undoDisabled = disabled || !snapshot.canUndo;
-  const redoDisabled = disabled || !snapshot.canRedo;
+  const undoDisabled = disabled || !snapshot.canUndo || !actions.undo;
+  const redoDisabled = disabled || !snapshot.canRedo || !actions.redo;
   const formatDisabled = disabled;
 
-  const showTextStyleInline = tier !== 'compact';
+  const showHistoryInline = tier !== 'minimal';
+  const showPrimaryInline = tier !== 'minimal';
+  const showTextStyleInline = tier === 'full' || tier === 'medium';
   const showSecondaryInline = tier === 'full';
-  const showLinkInline = tier !== 'compact';
-  const showBulletInline = tier !== 'compact';
+  const showLinkInline = tier === 'full' || tier === 'medium';
+  const showBulletInline = tier === 'full' || tier === 'medium';
   const hasOverflow = tier !== 'full';
 
   const linkAnchor = showLinkInline
@@ -260,32 +264,35 @@ export function FormattingToolbar({
         aria-label={t('documentEditor.formattingToolbar')}
         aria-controls={controlsId}
         data-toolbar-tier={tier}
-        className="flex items-center gap-0.5 flex-nowrap min-w-0 flex-1 overflow-hidden"
+        className="flex items-center gap-0.5 flex-nowrap min-w-0 flex-1"
         {...focusgroupAttrs}
       >
-        {/* History group */}
-        <div role="group" aria-label={t('documentEditor.historyGroup')} className="flex items-center gap-0.5 flex-none">
-          <ToolbarButton
-            label={t('documentEditor.undo')}
-            disabled={undoDisabled}
-            onActivate={actions.undo}
-            className={buttonBase}
-          >
-            <Icon name="undo" className="w-4 h-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            label={t('documentEditor.redo')}
-            disabled={redoDisabled}
-            onActivate={actions.redo}
-            className={buttonBase}
-          >
-            <Icon name="redo" className="w-4 h-4" />
-          </ToolbarButton>
-        </div>
+        {/* History group (collapses to More menu on minimal width) */}
+        {showHistoryInline && (
+          <>
+            <div role="group" aria-label={t('documentEditor.historyGroup')} className="flex items-center gap-0.5 flex-none">
+              <ToolbarButton
+                label={t('documentEditor.undo')}
+                disabled={undoDisabled}
+                onActivate={() => actions.undo?.()}
+                className={buttonBase}
+              >
+                <Icon name="undo" className="w-4 h-4" />
+              </ToolbarButton>
+              <ToolbarButton
+                label={t('documentEditor.redo')}
+                disabled={redoDisabled}
+                onActivate={() => actions.redo?.()}
+                className={buttonBase}
+              >
+                <Icon name="redo" className="w-4 h-4" />
+              </ToolbarButton>
+            </div>
+            <span role="separator" aria-orientation="vertical" className={separatorCls} />
+          </>
+        )}
 
-        <span role="separator" aria-orientation="vertical" className={separatorCls} />
-
-        {/* Text Style selector group (collapses to More menu on compact width) */}
+        {/* Text Style selector group (collapses to More menu on compact/minimal width) */}
         {showTextStyleInline && (
           <>
             <div role="group" aria-label={t('documentEditor.textStyleGroup')} className="flex items-center flex-none">
@@ -307,63 +314,65 @@ export function FormattingToolbar({
           </>
         )}
 
-        {/* Inline formatting group */}
-        <div role="group" aria-label={t('documentEditor.inlineGroup')} className="flex items-center gap-0.5 flex-none">
-          <ToolbarButton
-            label={t('documentEditor.bold')}
-            pressed={snapshot.isBold}
-            disabled={formatDisabled}
-            onActivate={actions.toggleBold}
-            className={buttonBase}
-          >
-            <Icon name="format_bold" className="w-4 h-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            label={t('documentEditor.italic')}
-            pressed={snapshot.isItalic}
-            disabled={formatDisabled}
-            onActivate={actions.toggleItalic}
-            className={buttonBase}
-          >
-            <Icon name="format_italic" className="w-4 h-4" />
-          </ToolbarButton>
-
-          {showSecondaryInline && (
-            <>
-              <ToolbarButton
-                label={t('documentEditor.strike')}
-                pressed={snapshot.isStrike}
-                disabled={formatDisabled}
-                onActivate={actions.toggleStrike}
-                className={buttonBase}
-              >
-                <Icon name="strikethrough_s" className="w-4 h-4" />
-              </ToolbarButton>
-              <ToolbarButton
-                label={t('documentEditor.inlineCode')}
-                pressed={snapshot.isCode}
-                disabled={formatDisabled}
-                onActivate={actions.toggleCode}
-                className={buttonBase}
-              >
-                <Icon name="code" className="w-4 h-4" />
-              </ToolbarButton>
-            </>
-          )}
-
-          {showLinkInline && (
+        {/* Inline formatting group (collapses to More menu on minimal width) */}
+        {showPrimaryInline && (
+          <div role="group" aria-label={t('documentEditor.inlineGroup')} className="flex items-center gap-0.5 flex-none">
             <ToolbarButton
-              buttonRef={linkButtonRef}
-              label={t('documentEditor.link')}
-              pressed={snapshot.isLink || linkPopoverOpen}
+              label={t('documentEditor.bold')}
+              pressed={snapshot.isBold}
               disabled={formatDisabled}
-              onActivate={() => onLinkPopoverOpenChange(!linkPopoverOpen)}
+              onActivate={actions.toggleBold}
               className={buttonBase}
             >
-              <Icon name="link" className="w-4 h-4" />
+              <Icon name="format_bold" className="w-4 h-4" />
             </ToolbarButton>
-          )}
-        </div>
+            <ToolbarButton
+              label={t('documentEditor.italic')}
+              pressed={snapshot.isItalic}
+              disabled={formatDisabled}
+              onActivate={actions.toggleItalic}
+              className={buttonBase}
+            >
+              <Icon name="format_italic" className="w-4 h-4" />
+            </ToolbarButton>
+
+            {showSecondaryInline && (
+              <>
+                <ToolbarButton
+                  label={t('documentEditor.strike')}
+                  pressed={snapshot.isStrike}
+                  disabled={formatDisabled}
+                  onActivate={actions.toggleStrike}
+                  className={buttonBase}
+                >
+                  <Icon name="strikethrough_s" className="w-4 h-4" />
+                </ToolbarButton>
+                <ToolbarButton
+                  label={t('documentEditor.inlineCode')}
+                  pressed={snapshot.isCode}
+                  disabled={formatDisabled}
+                  onActivate={actions.toggleCode}
+                  className={buttonBase}
+                >
+                  <Icon name="code" className="w-4 h-4" />
+                </ToolbarButton>
+              </>
+            )}
+
+            {showLinkInline && (
+              <ToolbarButton
+                buttonRef={linkButtonRef}
+                label={t('documentEditor.link')}
+                pressed={snapshot.isLink || linkPopoverOpen}
+                disabled={formatDisabled}
+                onActivate={() => onLinkPopoverOpenChange(!linkPopoverOpen)}
+                className={buttonBase}
+              >
+                <Icon name="link" className="w-4 h-4" />
+              </ToolbarButton>
+            )}
+          </div>
+        )}
 
         {/* List & block formatting group */}
         {showBulletInline && (
@@ -440,7 +449,9 @@ export function FormattingToolbar({
           </>
         )}
 
-        <span role="separator" aria-orientation="vertical" className={separatorCls} />
+        {showPrimaryInline && (
+          <span role="separator" aria-orientation="vertical" className={separatorCls} />
+        )}
 
         {/* Insert (+) rich educational blocks menu */}
         <DropdownMenu>
@@ -514,7 +525,24 @@ export function FormattingToolbar({
               <Icon name="more_horiz" className="w-4 h-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
-              {tier === 'compact' && (
+              {tier === 'minimal' && (
+                <>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t('documentEditor.historyGroup')}</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={undoDisabled} onClick={() => actions.undo?.()}>
+                      <Icon name="undo" className="w-4 h-4" />
+                      <span>{t('documentEditor.undo')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={redoDisabled} onClick={() => actions.redo?.()}>
+                      <Icon name="redo" className="w-4 h-4" />
+                      <span>{t('documentEditor.redo')}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              {(tier === 'compact' || tier === 'minimal') && (
                 <>
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t('documentEditor.textStyleGroup')}</DropdownMenuLabel>
@@ -537,6 +565,18 @@ export function FormattingToolbar({
 
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t('documentEditor.moreFormattingLabel')}</DropdownMenuLabel>
+                {tier === 'minimal' && (
+                  <>
+                    <DropdownMenuItem onClick={actions.toggleBold}>
+                      <Icon name="format_bold" className="w-4 h-4" />
+                      <span>{t('documentEditor.bold')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={actions.toggleItalic}>
+                      <Icon name="format_italic" className="w-4 h-4" />
+                      <span>{t('documentEditor.italic')}</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuItem onClick={actions.toggleStrike}>
                   <Icon name="strikethrough_s" className="w-4 h-4" />
                   <span>{t('documentEditor.strike')}</span>
@@ -545,7 +585,7 @@ export function FormattingToolbar({
                   <Icon name="code" className="w-4 h-4" />
                   <span>{t('documentEditor.inlineCode')}</span>
                 </DropdownMenuItem>
-                {tier === 'compact' && (
+                {(tier === 'compact' || tier === 'minimal') && (
                   <DropdownMenuItem onClick={() => onLinkPopoverOpenChange(true)}>
                     <Icon name="link" className="w-4 h-4" />
                     <span>{t('documentEditor.link')}</span>
@@ -554,7 +594,7 @@ export function FormattingToolbar({
               </DropdownMenuGroup>
 
               <DropdownMenuSeparator />
-              {tier === 'compact' && (
+              {(tier === 'compact' || tier === 'minimal') && (
                 <DropdownMenuItem onClick={actions.toggleBulletList}>
                   <Icon name="format_list_bulleted" className="w-4 h-4" />
                   <span>{t('documentEditor.bulletList')}</span>
@@ -606,8 +646,8 @@ export function FormattingToolbar({
         onOpenChange={setImageDialogOpen}
         isDark={isDark}
         onInsertMarkdown={actions.insertImageMarkdown}
-        onUploadLocalImage={onUploadLocalImage}
-        isUploadingLocalImage={isUploadingLocalImage}
+        onPickLocalImage={onPickLocalImage}
+        isInsertingLocalImage={isInsertingLocalImage}
       />
     </>
   );
@@ -670,9 +710,9 @@ export function TableControlsBar({
       <button
         type="button"
         aria-label={t('documentEditor.tableAddRow')}
-        disabled={disabled || !snapshot.canAddRow}
+        disabled={disabled || !snapshot.canAddRow || !actions.addRowAfter}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={actions.addRowAfter}
+        onClick={() => actions.addRowAfter?.()}
         className={btnCls}
       >
         <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -681,9 +721,9 @@ export function TableControlsBar({
       <button
         type="button"
         aria-label={t('documentEditor.tableDeleteRow')}
-        disabled={disabled || !snapshot.canDeleteRow}
+        disabled={disabled || !snapshot.canDeleteRow || !actions.deleteRow}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={actions.deleteRow}
+        onClick={() => actions.deleteRow?.()}
         className={btnCls}
       >
         <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -692,9 +732,9 @@ export function TableControlsBar({
       <button
         type="button"
         aria-label={t('documentEditor.tableAddColumn')}
-        disabled={disabled || !snapshot.canAddColumn}
+        disabled={disabled || !snapshot.canAddColumn || !actions.addColumnAfter}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={actions.addColumnAfter}
+        onClick={() => actions.addColumnAfter?.()}
         className={btnCls}
       >
         <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -703,9 +743,9 @@ export function TableControlsBar({
       <button
         type="button"
         aria-label={t('documentEditor.tableDeleteColumn')}
-        disabled={disabled || !snapshot.canDeleteColumn}
+        disabled={disabled || !snapshot.canDeleteColumn || !actions.deleteColumn}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={actions.deleteColumn}
+        onClick={() => actions.deleteColumn?.()}
         className={btnCls}
       >
         <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -714,9 +754,9 @@ export function TableControlsBar({
       <button
         type="button"
         aria-label={t('documentEditor.tableDelete')}
-        disabled={disabled || !snapshot.canDeleteTable}
+        disabled={disabled || !snapshot.canDeleteTable || !actions.deleteTable}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={actions.deleteTable}
+        onClick={() => actions.deleteTable?.()}
         className={dangerBtnCls}
       >
         <Icon name="delete" className="w-3.5 h-3.5" aria-hidden="true" />

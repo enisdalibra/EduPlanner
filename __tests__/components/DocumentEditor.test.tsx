@@ -11,14 +11,14 @@ function ControlledEditor({
   onHandle,
   onPasteImageFiles,
   enableQuizTemplate = false,
-  onUploadLocalImage,
+  onPickLocalImage,
   isDark,
 }: {
   initialValue?: string;
   onHandle?: (handle: DocumentEditorHandle | null) => void;
   onPasteImageFiles?: (files: File[]) => void;
   enableQuizTemplate?: boolean;
-  onUploadLocalImage?: () => void;
+  onPickLocalImage?: () => void;
   isDark?: boolean;
 }) {
   const [value, setValue] = useState(initialValue);
@@ -39,7 +39,7 @@ function ControlledEditor({
         placeholder="Tulis materi..."
         onPasteImageFiles={onPasteImageFiles}
         enableQuizTemplate={enableQuizTemplate}
-        onUploadLocalImage={onUploadLocalImage}
+        onPickLocalImage={onPickLocalImage}
         isDark={isDark}
       />
       <output data-testid="markdown-output">{value}</output>
@@ -346,18 +346,33 @@ describe('DocumentEditor', () => {
       await waitFor(() => {
         expect(screen.getByTestId('markdown-output').textContent).toBe('> Teks responsif');
       });
+
+      // Simulate ultra-narrow 320px mobile / 200% zoom toolbar slot (160px -> minimal tier)
+      act(() => {
+        callbacks.forEach((cb) =>
+          cb(
+            [{ contentRect: { width: 160 } } as ResizeObserverEntry],
+            {} as ResizeObserver,
+          ),
+        );
+      });
+
+      expect(toolbar).toHaveAttribute('data-toolbar-tier', 'minimal');
+      expect(screen.queryByRole('button', { name: /Tebal/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Sisipkan elemen/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Lainnya/i })).toBeInTheDocument();
     } finally {
       globalThis.ResizeObserver = OriginalRO;
     }
   });
 
   it('inserts GFM Table with contextual row/column controls, KaTeX, Mermaid, Image, and Quiz Template from Insert (+) menu in Visual Mode', async () => {
-    const onUploadLocalImage = vi.fn();
+    const onPickLocalImage = vi.fn();
     render(
       <ControlledEditor
         initialValue=""
         enableQuizTemplate
-        onUploadLocalImage={onUploadLocalImage}
+        onPickLocalImage={onPickLocalImage}
         isDark
       />,
     );
@@ -435,7 +450,7 @@ describe('DocumentEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Pilih dari Perangkat/i }));
-    expect(onUploadLocalImage).toHaveBeenCalledTimes(1);
+    expect(onPickLocalImage).toHaveBeenCalledTimes(1);
   });
 
   it('supports Insert (+) menu and Ctrl+K Link insertion at cursor in Markdown Source Mode', async () => {

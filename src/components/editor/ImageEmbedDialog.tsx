@@ -22,8 +22,8 @@ export interface ImageEmbedDialogProps {
   isDark: boolean;
   onInsertMarkdown: (markdown: string) => void;
   /** Optional extension hook for Local Image Asset offline file picker */
-  onUploadLocalImage?: () => void;
-  isUploadingLocalImage?: boolean;
+  onPickLocalImage?: () => void;
+  isInsertingLocalImage?: boolean;
 }
 
 const LAYOUT_OPTIONS: readonly ImageEmbedLayout[] = ['default', 'kiri', 'kanan'];
@@ -33,8 +33,8 @@ export function ImageEmbedDialog({
   onOpenChange,
   isDark,
   onInsertMarkdown,
-  onUploadLocalImage,
-  isUploadingLocalImage = false,
+  onPickLocalImage,
+  isInsertingLocalImage = false,
 }: ImageEmbedDialogProps) {
   const { t } = useTranslation();
   const urlInputId = useId();
@@ -82,9 +82,9 @@ export function ImageEmbedDialog({
   };
 
   const handleChooseLocalImage = () => {
-    if (!onUploadLocalImage || isUploadingLocalImage) return;
+    if (!onPickLocalImage || isInsertingLocalImage) return;
     onOpenChange(false);
-    onUploadLocalImage();
+    onPickLocalImage();
   };
 
   const layoutLabel = (value: ImageEmbedLayout) => {
@@ -95,7 +95,7 @@ export function ImageEmbedDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('documentEditor.imageDialogTitle')}</DialogTitle>
           <DialogDescription>
@@ -103,7 +103,7 @@ export function ImageEmbedDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {onUploadLocalImage && (
+        {onPickLocalImage && (
           <div
             className={cn(
               'flex items-center justify-between gap-3 rounded-2xl border p-3.5',
@@ -124,15 +124,15 @@ export function ImageEmbedDialog({
               type="button"
               variant="outline"
               size="sm"
-              disabled={isUploadingLocalImage}
+              disabled={isInsertingLocalImage}
               onClick={handleChooseLocalImage}
               className="rounded-full flex-none"
             >
               <Icon
-                name={isUploadingLocalImage ? 'sync' : 'add_photo_alternate'}
-                className={cn('w-4 h-4', isUploadingLocalImage && 'motion-safe:animate-spin')}
+                name={isInsertingLocalImage ? 'sync' : 'add_photo_alternate'}
+                className={cn('w-4 h-4', isInsertingLocalImage && 'motion-safe:animate-spin')}
               />
-              {isUploadingLocalImage
+              {isInsertingLocalImage
                 ? t('notesPage.insertingImage')
                 : t('documentEditor.imageChooseLocal')}
             </Button>

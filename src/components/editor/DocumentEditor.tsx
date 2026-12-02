@@ -30,6 +30,7 @@ import {
   buildQuizTemplate,
   insertMarkdownInlineAtSelection,
   insertMarkdownLinkAtSelection,
+  isLinkShortcut,
   type TextareaEditResult,
 } from './editorHelpers';
 import {
@@ -77,8 +78,8 @@ export interface DocumentEditorProps {
   /** Shows Quiz Template item in the Insert (+) menu (Teaching Material & Evaluation editors). */
   enableQuizTemplate?: boolean;
   /** Optional extension hook for Local Image Asset picker inside the Image Embed dialog. */
-  onUploadLocalImage?: () => void;
-  isUploadingLocalImage?: boolean;
+  onPickLocalImage?: () => void;
+  isInsertingLocalImage?: boolean;
   isDraggingImage?: boolean;
   onDragEnter?: (event: React.DragEvent<HTMLElement>) => void;
   onDragOver?: (event: React.DragEvent<HTMLElement>) => void;
@@ -108,8 +109,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
       textareaRef: externalTextareaRef,
       onPasteImageFiles,
       enableQuizTemplate = false,
-      onUploadLocalImage,
-      isUploadingLocalImage = false,
+      onPickLocalImage,
+      isInsertingLocalImage = false,
       isDraggingImage = false,
       onDragEnter,
       onDragOver,
@@ -238,8 +239,6 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
 
     const markdownToolbarActions = useMemo<ToolbarActions>(
       () => ({
-        undo: () => {},
-        redo: () => {},
         setTextStyle: (style: TextStyleValue) => {
           applyTextareaEdit((current, start, end) =>
             applyMarkdownHeadingAtSelection(current, style, start, end),
@@ -270,7 +269,6 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
             insertMarkdownLinkAtSelection(current, url, label, start, end),
           );
         },
-        removeLink: () => {},
         toggleBulletList: () => {
           applyTextareaEdit((current, start, end) =>
             applyMarkdownLinePrefixAtSelection(current, '- ', start, end),
@@ -302,11 +300,6 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         insertTable: () => {
           insertBlockInMarkdown(buildGfmTableTemplate(t));
         },
-        addRowAfter: () => {},
-        deleteRow: () => {},
-        addColumnAfter: () => {},
-        deleteColumn: () => {},
-        deleteTable: () => {},
         insertInlineMath: () => {
           applyTextareaEdit((current, start, end) =>
             insertMarkdownInlineAtSelection(current, INLINE_MATH_TEMPLATE, start, end),
@@ -324,17 +317,14 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         insertQuizTemplate: () => {
           insertBlockInMarkdown(buildQuizTemplate(latestValueRef.current, t));
         },
-        focusEditor: () => {
-          activeTextareaRef.current?.focus();
-        },
       }),
-      [activeTextareaRef, applyTextareaEdit, insertBlockInMarkdown, t],
+      [applyTextareaEdit, insertBlockInMarkdown, t],
     );
 
     const handleMarkdownKeyDown = useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (disabled || activeMode !== 'markdown') return;
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
+        if (isLinkShortcut(event)) {
           event.preventDefault();
           handleMarkdownLinkPopoverOpenChange(true);
         }
@@ -449,8 +439,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
               contentMaxWidthClassName={contentMaxWidthClassName}
               onPasteImageFiles={onPasteImageFiles}
               enableQuizTemplate={enableQuizTemplate}
-              onUploadLocalImage={onUploadLocalImage}
-              isUploadingLocalImage={isUploadingLocalImage}
+              onPickLocalImage={onPickLocalImage}
+              isInsertingLocalImage={isInsertingLocalImage}
               modeSwitcher={modeSwitcher}
             />
           </Suspense>
@@ -466,8 +456,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
                   disabled={disabled}
                   controlsId={markdownTextareaId}
                   enableQuizTemplate={enableQuizTemplate}
-                  onUploadLocalImage={onUploadLocalImage}
-                  isUploadingLocalImage={isUploadingLocalImage}
+                  onPickLocalImage={onPickLocalImage}
+                  isInsertingLocalImage={isInsertingLocalImage}
                   linkPopoverOpen={markdownLinkPopoverOpen}
                   onLinkPopoverOpenChange={handleMarkdownLinkPopoverOpenChange}
                 />

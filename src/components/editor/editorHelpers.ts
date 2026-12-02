@@ -150,6 +150,23 @@ export function buildQuizTemplate(currentMarkdown: string, t: TranslateFn): stri
   ].join('\n');
 }
 
+// ─── Keyboard Shortcut Helper ─────────────────────────────────────────────────
+
+export function isLinkShortcut(event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  key: string;
+}): boolean {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    event.key.toLowerCase() === 'k' &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
 // ─── Markdown Source Mode Textarea Editing Helpers ────────────────────────────
 
 export interface TextareaEditResult {
@@ -158,14 +175,35 @@ export interface TextareaEditResult {
   selectionEnd: number;
 }
 
+function clampSelection(
+  content: string,
+  selectionStart: number,
+  selectionEnd: number,
+): { start: number; end: number } {
+  const start = Math.max(0, Math.min(selectionStart, content.length));
+  const end = Math.max(start, Math.min(selectionEnd, content.length));
+  return { start, end };
+}
+
+function getLineRange(
+  content: string,
+  selectionStart: number,
+  selectionEnd: number,
+): { lineStart: number; lineEnd: number } {
+  const { start, end } = clampSelection(content, selectionStart, selectionEnd);
+  const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+  const lineEndIndex = content.indexOf('\n', end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  return { lineStart, lineEnd };
+}
+
 export function insertMarkdownInlineAtSelection(
   content: string,
   snippet: string,
   selectionStart: number,
   selectionEnd: number,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
+  const { start, end } = clampSelection(content, selectionStart, selectionEnd);
   const nextContent = `${content.slice(0, start)}${snippet}${content.slice(end)}`;
   const cursor = start + snippet.length;
   return { content: nextContent, selectionStart: cursor, selectionEnd: cursor };
@@ -178,8 +216,7 @@ export function applyMarkdownInlineFormat(
   selectionStart: number,
   selectionEnd: number,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
+  const { start, end } = clampSelection(content, selectionStart, selectionEnd);
   const selected = content.slice(start, end);
   const inner = selected || placeholder;
   const wrapped = `${marker}${inner}${marker}`;
@@ -198,8 +235,7 @@ export function insertMarkdownLinkAtSelection(
   selectionStart: number,
   selectionEnd: number,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
+  const { start, end } = clampSelection(content, selectionStart, selectionEnd);
   const selected = content.slice(start, end);
   const resolvedLabel = (label?.trim() || selected.trim() || url).replace(/[\[\]]/g, '');
   const snippet = `[${resolvedLabel}](${url})`;
@@ -212,12 +248,7 @@ export function applyMarkdownHeadingAtSelection(
   selectionStart: number,
   selectionEnd: number,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
-  const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-  const lineEndIndex = content.indexOf('\n', end);
-  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
-
+  const { lineStart, lineEnd } = getLineRange(content, selectionStart, selectionEnd);
   const line = content.slice(lineStart, lineEnd);
   const stripped = line.replace(/^#{1,6}\s+/, '');
   const prefix =
@@ -235,12 +266,7 @@ export function applyMarkdownLinePrefixAtSelection(
   selectionEnd: number,
   numbered = false,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
-  const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-  const lineEndIndex = content.indexOf('\n', end);
-  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
-
+  const { lineStart, lineEnd } = getLineRange(content, selectionStart, selectionEnd);
   const block = content.slice(lineStart, lineEnd);
   const lines = block.split('\n');
   const transformed = lines
@@ -257,8 +283,7 @@ export function applyMarkdownCodeBlockAtSelection(
   selectionStart: number,
   selectionEnd: number,
 ): TextareaEditResult {
-  const start = Math.max(0, Math.min(selectionStart, content.length));
-  const end = Math.max(start, Math.min(selectionEnd, content.length));
+  const { start, end } = clampSelection(content, selectionStart, selectionEnd);
   const selected = content.slice(start, end);
   const snippet = selected ? `\`\`\`\n${selected}\n\`\`\`` : '```\n\n```';
   const result = insertMarkdownAtSelection(content, snippet, start, end);

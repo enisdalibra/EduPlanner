@@ -384,8 +384,8 @@ export function MaterialEditView() {
         textareaRef={contentRef}
         onPasteImageFiles={handlePasteImageFiles}
         enableQuizTemplate
-        onUploadLocalImage={imageInsert.openFilePicker}
-        isUploadingLocalImage={imageInsert.isProcessing}
+        onPickLocalImage={imageInsert.openFilePicker}
+        isInsertingLocalImage={imageInsert.isProcessing}
         isDraggingImage={imageInsert.isDraggingOver}
         onDragEnter={imageInsert.handleDragEnter}
         onDragOver={imageInsert.handleDragOver}

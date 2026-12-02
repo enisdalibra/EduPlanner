@@ -17,7 +17,7 @@ export interface LinkPopoverProps {
   isEditingExistingLink: boolean;
   isDark: boolean;
   onApply: (url: string, label?: string) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }
 
 export function LinkPopover({
@@ -66,7 +66,7 @@ export function LinkPopover({
   };
 
   const handleRemove = () => {
-    onRemove();
+    onRemove?.();
     onOpenChange(false);
   };
 
@@ -78,7 +78,7 @@ export function LinkPopover({
           align="start"
           side="bottom"
           sideOffset={6}
-          className="isolate z-[100]"
+          className="isolate z-[60]"
         >
           <PopoverPrimitive.Popup
             data-slot="popover-content"
@@ -88,7 +88,7 @@ export function LinkPopover({
                 : t('documentEditor.insertLinkTitle')
             }
             className={cn(
-              'z-[100] w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-2xl border p-4 text-sm shadow-xl outline-none duration-150',
+              'z-[60] w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-2xl border p-4 text-sm shadow-xl outline-none duration-150',
               isDark
                 ? 'bg-gray-900 border-white/15 text-white'
                 : 'bg-white border-gray-200 text-gray-900',
@@ -101,19 +101,16 @@ export function LinkPopover({
                     ? t('documentEditor.editLinkTitle')
                     : t('documentEditor.insertLinkTitle')}
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={() => onOpenChange(false)}
                   aria-label={t('common.close')}
-                  className={cn(
-                    'inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors',
-                    isDark
-                      ? 'text-white/60 hover:bg-white/10 hover:text-white'
-                      : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700',
-                  )}
+                  className="h-6 w-6 rounded-full"
                 >
-                  <Icon name="close" className="w-3.5 h-3.5" />
-                </button>
+                  <Icon name="close" className="w-3.5 h-3.5" aria-hidden="true" />
+                </Button>
               </div>
 
               <div className="flex flex-col gap-1.5">

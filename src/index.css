@@ -434,12 +434,12 @@ dialog.mermaid-lightbox::backdrop {
 }
 
 .edu-visual-editor .tiptap a {
-  color: #6246ea;
+  color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .dark .edu-visual-editor .tiptap a {
-  color: #9b82f5;
+  color: color-mix(in srgb, var(--primary) 65%, white);
 }
 
