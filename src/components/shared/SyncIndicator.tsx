@@ -1,8 +1,18 @@
-;
 import { useSyncStore } from "@/store/syncStore";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
-import { formatDistanceToNow } from "date-fns";
 import { Icon } from "@/components/ui/icon";
+
+function formatRelativeBackupTime(timestamp: number | Date): string {
+  const ms = timestamp instanceof Date ? timestamp.getTime() : timestamp;
+  const diffSeconds = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (diffSeconds < 45) return "less than a minute ago";
+  const diffMinutes = Math.round(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes} minute${diffMinutes === 1 ? "" : "s"} ago`;
+  const diffHours = Math.round(diffMinutes / 60);
+  if (diffHours < 24) return `about ${diffHours} hour${diffHours === 1 ? "" : "s"} ago`;
+  const diffDays = Math.round(diffHours / 24);
+  return `${diffDays} day${diffDays === 1 ? "" : "s"} ago`;
+}
 
 export function SyncIndicator() {
   const { autoSyncEnabled, isSyncing, lastSynced, provider } = useSyncStore();
@@ -33,7 +43,7 @@ export function SyncIndicator() {
         isSyncing 
           ? "Creating local mock backup..."
           : lastSynced
-            ? `Last local mock backup: ${formatDistanceToNow(lastSynced, { addSuffix: true })}`
+            ? `Last local mock backup: ${formatRelativeBackupTime(lastSynced)}`
             : "Waiting for local mock backup..."
       }
     >

@@ -1,16 +1,17 @@
-import { useState, useEffect } from 'react';
+import { Suspense, lazy, useState, useEffect } from 'react';
 import { useTimerStore } from '@/store/timerStore';
 import { db } from '@/db/database';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getClasses } from '@/features/classes/api';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SimpleTooltip } from '@/components/ui/simple-tooltip';
 import { toast } from 'sonner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Icon } from "@/components/ui/icon";
 import { completeTeachingTimer } from '@/features/teaching/timer';
+
+const LazyTimeTrackerPopoverBody = lazy(() => import('./TimeTrackerPopoverBody'));
 
 export function TimeTrackerWidget() {
   const { activeTimer, startTimer, stopTimer, clearTimer } = useTimerStore();
@@ -116,51 +117,19 @@ export function TimeTrackerWidget() {
         <Icon name="expand_more" className="w-3 h-3 text-slate-400" />
       </PopoverTrigger>
       <PopoverContent className="w-80 p-4" align="end">
-        <div className="space-y-4">
-          <div>
-            <h4 className="font-semibold text-sm mb-1">{t('timeTracker.title')}</h4>
-            <p className="text-xs text-slate-500">{t('timeTracker.desc')}</p>
-          </div>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">{t('timeTracker.selectClass')}</label>
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger className="h-8 text-sm">
-                  <SelectValue placeholder={t('timeTracker.selectClassPlaceholder')}>
-                    {(value) => classes.find(c => c.id === value)?.name ?? t('timeTracker.selectClassPlaceholder')}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {classes.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">{t('timeTracker.selectSubject')}</label>
-              <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-                <SelectTrigger className="h-8 text-sm">
-                  <SelectValue placeholder={t('timeTracker.selectSubjectPlaceholder')}>
-                    {(value) => value === 'none'
-                      ? t('timeTracker.general')
-                      : subjects.find(s => s.id === value)?.name ?? t('timeTracker.selectSubjectPlaceholder')}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t('timeTracker.general')}</SelectItem>
-                  {subjects.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <Button className="w-full h-8 flex items-center justify-center gap-2" onClick={handleStart}>
-            <Icon name="play_arrow" className="w-3 h-3 fill-current" />
-            {t('timeTracker.startTimer')}
-          </Button>
-        </div>
+        {isOpen && (
+          <Suspense fallback={<div className="py-6 text-center text-xs text-slate-400">{t('common.loading')}</div>}>
+            <LazyTimeTrackerPopoverBody
+              classes={classes}
+              subjects={subjects}
+              selectedClass={selectedClass}
+              selectedSubject={selectedSubject}
+              onSelectClass={setSelectedClass}
+              onSelectSubject={setSelectedSubject}
+              onStart={handleStart}
+            />
+          </Suspense>
+        )}
       </PopoverContent>
     </Popover>
   );
