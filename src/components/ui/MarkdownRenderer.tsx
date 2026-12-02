@@ -69,7 +69,13 @@ function MarkdownParagraph({
     node?.children?.length === 1 &&
     node.children[0].type === 'element' &&
     (node.children[0] as { tagName?: string }).tagName === 'img';
-  return onlyImage ? <>{children}</> : <p {...props}>{children}</p>;
+  if (onlyImage) {
+    return <>{children}</>;
+  }
+  const hasImage = node?.children?.some(
+    (child) => child.type === 'element' && (child as { tagName?: string }).tagName === 'img',
+  );
+  return hasImage ? <div {...props}>{children}</div> : <p {...props}>{children}</p>;
 }
 
 function MarkdownImg({
