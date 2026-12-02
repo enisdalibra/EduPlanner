@@ -13,7 +13,6 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
-import { buildQuizTemplate } from "@/components/editor/editorHelpers";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { partitionSubjectsForClasses } from "@/lib/subjectRelations";
 import { useDocumentEditorImageInsert } from "./hooks/useDocumentEditorImageInsert";
@@ -60,17 +59,6 @@ export function MaterialEditView() {
     editorMode,
     setEditorMode,
   });
-
-  const insertQuizTemplate = useCallback(() => {
-    if (editorRef.current) {
-      editorRef.current.insertQuizTemplate();
-      return;
-    }
-
-    const template = buildQuizTemplate(content, t);
-    const prefix = content.trim() ? "\n\n" : "";
-    setContent(`${content}${prefix}${template}`);
-  }, [content, t]);
 
   // Populate form when editing existing note
   useEffect(() => {
@@ -237,43 +225,6 @@ export function MaterialEditView() {
           tabIndex={-1}
           onChange={imageInsert.handleFileInputChange}
         />
-
-        <button
-          type="button"
-          onClick={imageInsert.openFilePicker}
-          disabled={imageInsert.isProcessing}
-          aria-busy={imageInsert.isProcessing}
-          aria-label={imageInsert.isProcessing ? t("notesPage.insertingImage") : t("notesPage.insertImage")}
-          className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-            imageInsert.isProcessing ? "opacity-60 cursor-not-allowed" : btnGhost
-          )}
-          title={t("notesPage.insertImage")}
-        >
-          <Icon
-            name={imageInsert.isProcessing ? "sync" : "add_photo_alternate"}
-            className={cn("w-4 h-4", imageInsert.isProcessing && "motion-safe:animate-spin")}
-          />
-          <span className="hidden md:inline">
-            {imageInsert.isProcessing ? t("notesPage.insertingImage") : t("notesPage.insertImage")}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={insertQuizTemplate}
-          className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all flex-none",
-            btnGhost
-          )}
-          title={t("materialsPage.insertQuiz")}
-          aria-label={t("materialsPage.insertQuiz")}
-        >
-          <Icon name="quiz" className="w-4 h-4" />
-          <span className="hidden md:inline">{t("materialsPage.insertQuiz")}</span>
-        </button>
-
-        <div className={cn("w-px h-5 flex-none", isDark ? "bg-white/10" : "bg-gray-200")} />
 
         {/* Save button */}
         <button
