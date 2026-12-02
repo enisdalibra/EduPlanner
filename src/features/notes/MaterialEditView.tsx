@@ -13,7 +13,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
-import { countQuizQuestions } from "@/lib/quizParser";
+import { buildQuizTemplate } from "@/components/editor/editorHelpers";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { partitionSubjectsForClasses } from "@/lib/subjectRelations";
 import { useDocumentEditorImageInsert } from "./hooks/useDocumentEditorImageInsert";
@@ -30,7 +30,7 @@ export function MaterialEditView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isDark = useIsDark();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const isNew = !id || id === "new";
 
@@ -62,14 +62,12 @@ export function MaterialEditView() {
   });
 
   const insertQuizTemplate = useCallback(() => {
-    const questionNumber = countQuizQuestions(content) + 1;
-    const template = `## ${t("materialsPage.quizTemplateQuestion", { n: questionNumber })}\n\n${t("materialsPage.quizTemplatePrompt")}\n\n* ${t("materialsPage.quizTemplateCorrect")} [*]\n* ${t("materialsPage.quizTemplateOther")}\n* ${t("materialsPage.quizTemplateOther")}`;
-
     if (editorRef.current) {
-      editorRef.current.insertMarkdown(template);
+      editorRef.current.insertQuizTemplate();
       return;
     }
 
+    const template = buildQuizTemplate(content, t);
     const prefix = content.trim() ? "\n\n" : "";
     setContent(`${content}${prefix}${template}`);
   }, [content, t]);
@@ -101,8 +99,17 @@ export function MaterialEditView() {
 
   // ── Save ─────────────────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
+    if (isSaving) return;
     if (!title.trim()) {
       toast.error(t("notesPage.errorEmptyTitle"));
+      return;
+    }
+    if (content.length > INPUT_LIMITS.noteContent) {
+      toast.error(
+        t("notesPage.errorContentLimit", {
+          max: INPUT_LIMITS.noteContent.toLocaleString(language === "id" ? "id-ID" : "en-US"),
+        }),
+      );
       return;
     }
     const sId = subjectId === "none" ? undefined : subjectId;
@@ -136,7 +143,7 @@ export function MaterialEditView() {
     } finally {
       setIsSaving(false);
     }
-  }, [title, content, classIds, subjectId, existingNote?.taughtClassIds, isNew, id, t, navigate]);
+  }, [isSaving, title, content, language, classIds, subjectId, existingNote?.taughtClassIds, isNew, id, t, navigate]);
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────────
   useEffect(() => {

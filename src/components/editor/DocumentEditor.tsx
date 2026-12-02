@@ -56,6 +56,7 @@ export function getStickyChromeBarClass(isDark: boolean): string {
 
 export interface DocumentEditorHandle {
   insertMarkdown: (snippet: string) => void;
+  insertQuizTemplate: () => void;
   focus: () => void;
 }
 
@@ -202,6 +203,31 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
             });
           }
         },
+        insertQuizTemplate() {
+          if (activeMode === 'visual' && visualPaneRef.current) {
+            visualPaneRef.current.insertQuizTemplate();
+            return;
+          }
+
+          const current = latestValueRef.current;
+          const snippet = buildQuizTemplate(current, t);
+          const textarea = activeTextareaRef.current;
+          const start = textarea?.selectionStart ?? current.length;
+          const end = textarea?.selectionEnd ?? start;
+          const next = insertMarkdownAtSelection(current, snippet, start, end);
+          onChange(next.content);
+
+          if (activeMode === 'preview') {
+            setMode('visual');
+          } else {
+            requestAnimationFrame(() => {
+              const target = activeTextareaRef.current;
+              if (!target) return;
+              target.focus();
+              target.setSelectionRange(next.cursor, next.cursor);
+            });
+          }
+        },
         focus() {
           if (activeMode === 'visual') {
             visualPaneRef.current?.focus();
@@ -210,7 +236,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
           }
         },
       }),
-      [activeMode, activeTextareaRef, onChange, setMode],
+      [activeMode, activeTextareaRef, onChange, setMode, t],
     );
 
     const handleMarkdownLinkPopoverOpenChange = useCallback(

@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils';
 
 export interface VisualEditorPaneHandle {
   insertMarkdown: (snippet: string) => void;
+  insertQuizTemplate: () => void;
   focus: () => void;
 }
 
@@ -201,15 +202,38 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
       [editor],
     );
 
+    const insertQuizTemplate = useCallback(() => {
+      if (!editor) return;
+      const snippet = buildQuizTemplate(lastSerializedRef.current, t);
+      const parsed = markdownToTipTapDoc(snippet);
+      const { $from } = editor.state.selection;
+      // Insert outside enclosing nested blocks (e.g. a bulletList from a previous question)
+      // or top-level headings so `## Soal N` stays top-level without splitting a heading.
+      if ($from.depth > 1) {
+        const insertPos = $from.after(1);
+        editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
+      } else if ($from.depth === 1 && $from.parent.type.name === 'heading') {
+        const isQuestionHeading = $from.parent.attrs?.level === 2;
+        const insertPos =
+          isQuestionHeading || $from.parentOffset === 0
+            ? $from.before(1)
+            : $from.after(1);
+        editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
+      } else {
+        editor.chain().focus().insertContent(parsed.content).run();
+      }
+    }, [editor, t]);
+
     useImperativeHandle(
       ref,
       () => ({
         insertMarkdown,
+        insertQuizTemplate,
         focus() {
           editor?.commands.focus();
         },
       }),
-      [editor, insertMarkdown],
+      [editor, insertMarkdown, insertQuizTemplate],
     );
 
     const snapshot =
@@ -368,29 +392,9 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
         insertImageMarkdown: (markdown: string) => {
           insertMarkdown(markdown);
         },
-        insertQuizTemplate: () => {
-          if (!editor) return;
-          const snippet = buildQuizTemplate(lastSerializedRef.current, t);
-          const parsed = markdownToTipTapDoc(snippet);
-          const { $from } = editor.state.selection;
-          // Insert outside enclosing nested blocks (e.g. a bulletList from a previous question)
-          // or top-level headings so `## Soal N` stays top-level without splitting a heading.
-          if ($from.depth > 1) {
-            const insertPos = $from.after(1);
-            editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
-          } else if ($from.depth === 1 && $from.parent.type.name === 'heading') {
-            const isQuestionHeading = $from.parent.attrs?.level === 2;
-            const insertPos =
-              isQuestionHeading || $from.parentOffset === 0
-                ? $from.before(1)
-                : $from.after(1);
-            editor.chain().focus().insertContentAt({ from: insertPos, to: insertPos }, parsed.content).run();
-          } else {
-            editor.chain().focus().insertContent(parsed.content).run();
-          }
-        },
+        insertQuizTemplate,
       }),
-      [editor, insertMarkdown, t],
+      [editor, insertMarkdown, insertQuizTemplate, t],
     );
 
     const handleKeyDown = useCallback(

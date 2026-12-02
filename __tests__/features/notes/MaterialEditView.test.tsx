@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '@/db/database';
 import { MaterialEditView } from '@/features/notes/MaterialEditView';
+import { countQuizQuestions } from '@/lib/quizParser';
+import { INPUT_LIMITS } from '@/lib/validation';
 import { deleteTestDatabase, resetTestDatabase } from '../../integration/testDatabase';
 
 vi.mock('sonner', () => ({
@@ -13,6 +15,8 @@ vi.mock('sonner', () => ({
     info: vi.fn(),
   },
 }));
+
+import { toast } from 'sonner';
 
 vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', setTheme: vi.fn() }),
@@ -33,6 +37,7 @@ function renderMaterialEdit(route: string) {
 
 describe('MaterialEditView multi-class and subject assignment', () => {
   beforeEach(async () => {
+    vi.clearAllMocks();
     await resetTestDatabase();
     await db.classes.bulkAdd([
       { id: 'kelas-xb', name: 'Kelas XB', academicPeriodId: 'period-test' },
@@ -166,5 +171,57 @@ describe('MaterialEditView multi-class and subject assignment', () => {
       expect(savedNotes[0].content).toContain('## Soal 1');
       expect(savedNotes[0].content).toContain('[*]');
     });
+  });
+
+  it('inserts consecutive Quiz Templates at top-level via header button in Visual Mode', async () => {
+    renderMaterialEdit('/materials/new');
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    const insertQuizBtn = screen.getByRole('button', { name: 'Sisipkan Kuis' });
+    fireEvent.click(insertQuizBtn);
+
+    const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
+    await waitFor(() => {
+      expect(visualEditor).toHaveTextContent('Soal 1');
+    });
+
+    // Cursor is now inside the bulletList of Soal 1; inserting a second quiz must stay top-level
+    fireEvent.click(insertQuizBtn);
+
+    await waitFor(() => {
+      expect(visualEditor).toHaveTextContent('Soal 2');
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
+    const markdownArea = screen.getByRole('textbox', { name: /Markdown Source Mode/i }) as HTMLTextAreaElement;
+    expect(markdownArea.value).toContain('## Soal 1');
+    expect(markdownArea.value).toContain('## Soal 2');
+    expect(countQuizQuestions(markdownArea.value)).toBe(2);
+  });
+
+  it('shows localized error toast when content exceeds INPUT_LIMITS.noteContent on save', async () => {
+    renderMaterialEdit('/materials/new');
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Judul' }), {
+      target: { value: 'Materi Terlalu Panjang' },
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
+    const markdownArea = screen.getByRole('textbox', { name: /Markdown Source Mode/i });
+    fireEvent.change(markdownArea, {
+      target: { value: 'a'.repeat(INPUT_LIMITS.noteContent + 1) },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Catatan' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        `Isi catatan melebihi batas maksimum ${INPUT_LIMITS.noteContent.toLocaleString('id-ID')} karakter.`,
+      );
+    });
+    expect(await db.notes.where('type').equals('materi').count()).toBe(0);
   });
 });
