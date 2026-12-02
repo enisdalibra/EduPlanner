@@ -35,6 +35,14 @@ function renderMaterialEdit(route: string) {
   );
 }
 
+async function selectInsertMenuItem(name: RegExp, triggerName = /Sisipkan elemen/i) {
+  await waitFor(() => {
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: triggerName }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('MaterialEditView multi-class and subject assignment', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -153,8 +161,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     const titleInput = screen.getByRole('textbox', { name: 'Judul' });
     fireEvent.change(titleInput, { target: { value: 'Bab 1 - Ekosistem' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       const wordCounter = screen.getByText(/kata$/);
@@ -182,8 +189,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
 
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
     await waitFor(() => {
@@ -191,8 +197,7 @@ describe('MaterialEditView multi-class and subject assignment', () => {
     });
 
     // Cursor is now inside the bulletList of Soal 1; inserting a second quiz must stay top-level
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('Soal 2');
