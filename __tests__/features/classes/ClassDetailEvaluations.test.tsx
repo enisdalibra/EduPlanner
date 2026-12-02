@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '@/db/database';
 import { ClassDetailView } from '@/features/classes/ClassDetailView';
+import { EvaluationEditView } from '@/features/notes/EvaluationEditView';
 import { deleteTestDatabase, resetTestDatabase } from '../../integration/testDatabase';
 
 vi.mock('sonner', () => ({
@@ -19,6 +20,8 @@ function renderClassDetail(classId: string) {
     <MemoryRouter initialEntries={[`/classes/${classId}`]}>
       <Routes>
         <Route path="/classes/:id" element={<ClassDetailView />} />
+        <Route path="/evaluations/new" element={<EvaluationEditView />} />
+        <Route path="/evaluations/:id/edit" element={<EvaluationEditView />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -118,12 +121,17 @@ describe('ClassDetailView evaluations tab', () => {
     fireEvent.change(contentInput, { target: { value: '## Soal 1\nPertanyaan?\n\n* A [*]\n* B' } });
     fireEvent.click(screen.getByRole('button', { name: /simpan/i }));
 
+    await waitFor(async () => {
+      const saved = await db.notes.where('[classId+type]').equals(['class-a', 'evaluasi']).toArray();
+      expect(saved.some((n) => n.title === 'Evaluasi Baru XIA' && n.classId === 'class-a')).toBe(true);
+    });
+
+    // Returning from full-screen editor lands back on the Class Detail Evaluations tab
+    fireEvent.click(screen.getByRole('button', { name: /kembali/i }));
+
     await waitFor(() => {
       expect(screen.getByText('Evaluasi Baru XIA')).toBeInTheDocument();
     });
-
-    const saved = await db.notes.where('[classId+type]').equals(['class-a', 'evaluasi']).toArray();
-    expect(saved.some((n) => n.title === 'Evaluasi Baru XIA' && n.classId === 'class-a')).toBe(true);
   });
 
   it('disables adding evaluations when the opened class is archived', async () => {

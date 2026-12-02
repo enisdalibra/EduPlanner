@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '@/db/database';
 import { ClassDetailView } from '@/features/classes/ClassDetailView';
+import { JournalEditView } from '@/features/notes/JournalEditView';
 import { deleteTestDatabase, resetTestDatabase } from '../../integration/testDatabase';
 
 vi.mock('sonner', () => ({
@@ -19,6 +20,8 @@ function renderClassDetail(classId: string) {
     <MemoryRouter initialEntries={[`/classes/${classId}`]}>
       <Routes>
         <Route path="/classes/:id" element={<ClassDetailView />} />
+        <Route path="/journals/new" element={<JournalEditView />} />
+        <Route path="/journals/:id/edit" element={<JournalEditView />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -111,12 +114,17 @@ describe('ClassDetailView teacher journals tab', () => {
     fireEvent.change(contentInput, { target: { value: 'Refleksi mengajar hari ini di XIB.' } });
     fireEvent.click(screen.getByRole('button', { name: /simpan/i }));
 
+    await waitFor(async () => {
+      const saved = await db.notes.where('[classId+type]').equals(['class-a', 'guru']).toArray();
+      expect(saved.some((n) => n.title === 'Jurnal Baru XIB' && n.classId === 'class-a')).toBe(true);
+    });
+
+    // Returning from full-screen editor lands back on the Class Detail Journals tab
+    fireEvent.click(screen.getByRole('button', { name: /kembali/i }));
+
     await waitFor(() => {
       expect(screen.getByText('Jurnal Baru XIB')).toBeInTheDocument();
     });
-
-    const saved = await db.notes.where('[classId+type]').equals(['class-a', 'guru']).toArray();
-    expect(saved.some((n) => n.title === 'Jurnal Baru XIB' && n.classId === 'class-a')).toBe(true);
   });
 
   it('disables adding journals when the opened class is archived', async () => {

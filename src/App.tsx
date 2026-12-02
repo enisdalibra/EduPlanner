@@ -13,8 +13,10 @@ import {
   ClassDetailView,
   ClassesView,
   DashboardView,
+  EvaluationEditView,
   EvaluationsView,
   GradebookView,
+  JournalEditView,
   JournalsView,
   MaterialEditView,
   MaterialReadView,
@@ -57,7 +59,11 @@ export default function App() {
                 <Route path="/about" element={<AboutView />} />
               </Route>
               {/* Full-screen routes — rendered outside AppLayout */}
+              <Route path="/evaluations/new" element={<EvaluationEditView />} />
+              <Route path="/evaluations/:id/edit" element={<EvaluationEditView />} />
               <Route path="/evaluations/:id/quiz" element={<QuizView />} />
+              <Route path="/journals/new" element={<JournalEditView />} />
+              <Route path="/journals/:id/edit" element={<JournalEditView />} />
               <Route path="/materials/:id/present" element={<PresentationView />} />
               <Route path="/materials/new" element={<MaterialEditView />} />
               <Route path="/materials/:id/edit" element={<MaterialEditView />} />

@@ -1,10 +1,12 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 
 import { db } from '@/db/database';
+import { EvaluationEditView } from '@/features/notes/EvaluationEditView';
 import { EvaluationsView } from '@/features/notes/EvaluationsView';
+import { JournalEditView } from '@/features/notes/JournalEditView';
 import { JournalsView } from '@/features/notes/JournalsView';
 import { deleteTestDatabase, resetTestDatabase } from '../../integration/testDatabase';
 
@@ -51,8 +53,12 @@ const EDITOR_CONFIGS: EditorTestConfig[] = [
     name: 'Journal editor (guru)',
     renderView: () =>
       render(
-        <MemoryRouter>
-          <JournalsView />
+        <MemoryRouter initialEntries={['/journals']}>
+          <Routes>
+            <Route path="/journals" element={<JournalsView />} />
+            <Route path="/journals/new" element={<JournalEditView />} />
+            <Route path="/journals/:id/edit" element={<JournalEditView />} />
+          </Routes>
         </MemoryRouter>,
       ),
     newButtonLabel: /Tulis Catatan/i,
@@ -65,8 +71,12 @@ const EDITOR_CONFIGS: EditorTestConfig[] = [
     name: 'Evaluation editor (evaluasi)',
     renderView: () =>
       render(
-        <MemoryRouter>
-          <EvaluationsView />
+        <MemoryRouter initialEntries={['/evaluations']}>
+          <Routes>
+            <Route path="/evaluations" element={<EvaluationsView />} />
+            <Route path="/evaluations/new" element={<EvaluationEditView />} />
+            <Route path="/evaluations/:id/edit" element={<EvaluationEditView />} />
+          </Routes>
         </MemoryRouter>,
       ),
     newButtonLabel: /Buat Soal/i,
@@ -113,36 +123,36 @@ describe.each(EDITOR_CONFIGS)(
       await deleteTestDatabase();
     });
 
-    async function openEditorDialog() {
-      renderView();
+    async function openFullScreenEditor() {
+      const { container } = renderView();
       const newButton = await screen.findByRole('button', { name: newButtonLabel });
       fireEvent.click(newButton);
 
-      const dialog = await screen.findByRole('dialog');
-      const titleInput = within(dialog).getByPlaceholderText(titlePlaceholder) as HTMLInputElement;
-      const markdownTab = await within(dialog).findByRole('tab', { name: 'Markdown' });
+      const titleInput = (await screen.findByPlaceholderText(titlePlaceholder)) as HTMLInputElement;
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const markdownTab = await screen.findByRole('tab', { name: 'Markdown' });
       fireEvent.click(markdownTab);
-      const textarea = (await within(dialog).findByPlaceholderText(
+      const textarea = (await screen.findByPlaceholderText(
         contentPlaceholder,
       )) as HTMLTextAreaElement;
 
-      return { dialog, titleInput, textarea };
+      return { container, titleInput, textarea };
     }
 
     it('inserts a Local Image Asset via file picker at cursor, resets input, and renders offline in Preview and Detail view', async () => {
-      const { dialog, titleInput, textarea } = await openEditorDialog();
+      const { container, titleInput, textarea } = await openFullScreenEditor();
 
       fireEvent.change(titleInput, { target: { value: sampleTitle } });
       fireEvent.change(textarea, { target: { value: 'Paragraf awal\n\nParagraf akhir' } });
       textarea.setSelectionRange(13, 13);
 
-      const fileInput = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+      const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
       expect(fileInput).not.toBeNull();
       expect(fileInput.accept).toBe('image/png,image/jpeg,image/webp');
       expect(fileInput.multiple).toBe(true);
 
       const clickSpy = vi.spyOn(fileInput, 'click');
-      fireEvent.click(within(dialog).getByRole('button', { name: /Sisipkan elemen/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
       fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
       const pickLocalButton = await screen.findByRole('button', { name: /Pilih dari Perangkat/i });
       fireEvent.click(pickLocalButton);
@@ -173,12 +183,17 @@ describe.each(EDITOR_CONFIGS)(
       expect(toast.success).toHaveBeenCalledTimes(1);
 
       // Preview tab renders the Local Image Asset offline via blob: ObjectURL
-      fireEvent.click(within(dialog).getByRole('tab', { name: /Pratinjau|Preview/i }));
-      const previewImg = await within(dialog).findByRole('img', { name: 'diagram-kelas' });
+      fireEvent.click(screen.getByRole('tab', { name: /Pratinjau|Preview/i }));
+      const previewImg = await screen.findByRole('img', { name: 'diagram-kelas' });
       expect(previewImg).toHaveAttribute('src', 'blob:https://eduplanner.local/mock-local-asset');
 
-      // Save note and verify offline rendering in Detail view dialog
-      fireEvent.click(within(dialog).getByRole('button', { name: /Simpan|Save/i }));
+      // Save note, return to list, and verify offline rendering in Detail view dialog
+      fireEvent.click(screen.getByRole('button', { name: /Simpan|Save/i }));
+      await waitFor(async () => {
+        expect(await db.notes.count()).toBe(1);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Kembali/i }));
       const savedCardTitle = await screen.findByText(sampleTitle);
       fireEvent.click(savedCardTitle);
 
@@ -188,7 +203,7 @@ describe.each(EDITOR_CONFIGS)(
     });
 
     it('supports drag-and-drop with visual drop-target indicator for multiple images', async () => {
-      const { dialog, textarea } = await openEditorDialog();
+      const { textarea } = await openFullScreenEditor();
 
       fireEvent.change(textarea, { target: { value: 'Pendahuluan' } });
       textarea.setSelectionRange(11, 11);
@@ -200,7 +215,7 @@ describe.each(EDITOR_CONFIGS)(
         dataTransfer: { types: ['Files'], files },
       });
       expect(dropZone).toHaveAttribute('data-dragging-image', 'true');
-      expect(within(dialog).getByRole('status')).toHaveTextContent(/Lepaskan gambar/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/Lepaskan gambar/i);
 
       fireEvent.drop(dropZone, {
         dataTransfer: { types: ['Files'], files },
@@ -223,7 +238,7 @@ describe.each(EDITOR_CONFIGS)(
     });
 
     it('handles Ctrl+V image paste in textarea without disrupting plain-text paste in textarea or title input', async () => {
-      const { titleInput, textarea } = await openEditorDialog();
+      const { titleInput, textarea } = await openFullScreenEditor();
 
       // 1. Plain-text paste in textarea MUST NOT call preventDefault()
       const plainTextareaPaste = createEvent.paste(textarea, {

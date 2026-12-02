@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db/database';
 import { EvaluationsSection } from '@/features/notes/components/EvaluationsSection';
+import { EvaluationEditView } from '@/features/notes/EvaluationEditView';
 import { ThemeProvider } from '@/hooks/useTheme';
 import { countQuizQuestions, hasQuizContent, parseQuiz } from '@/lib/quizParser';
 import { INPUT_LIMITS } from '@/lib/validation';
@@ -21,11 +22,17 @@ vi.mock('sonner', () => ({
 
 import { toast } from 'sonner';
 
-function renderEvaluations(ui: React.ReactElement = <EvaluationsSection />) {
+function renderEvaluations(
+  ui: React.ReactElement = <EvaluationsSection />,
+  initialEntry = '/evaluations',
+) {
   return render(
-    <MemoryRouter initialEntries={['/evaluations']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/evaluations" element={ui} />
+        <Route path="/classes/:id" element={ui} />
+        <Route path="/evaluations/new" element={<EvaluationEditView />} />
+        <Route path="/evaluations/:id/edit" element={<EvaluationEditView />} />
         <Route path="/evaluations/:id/quiz" element={<div data-testid="quiz-route">Interactive Quiz View</div>} />
       </Routes>
     </MemoryRouter>,
@@ -40,7 +47,7 @@ async function selectInsertMenuItem(name: RegExp, triggerName = /Sisipkan elemen
   fireEvent.click(await screen.findByRole('menuitem', { name }));
 }
 
-describe('EvaluationsSection', () => {
+describe('EvaluationsSection & full-screen EvaluationEditView', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     useUiStore.setState({ language: 'id', contentZoom: { ...DEFAULT_CONTENT_ZOOM } });
@@ -63,15 +70,17 @@ describe('EvaluationsSection', () => {
     await deleteTestDatabase();
   });
 
-  it('authors a multi-question quiz in Visual Mode using Insert (+) Quiz Template, saves pure Markdown, and passes quiz parser verification', async () => {
+  it('authors a multi-question quiz in full-screen Visual Mode using Insert (+) Quiz Template, saves pure Markdown, and passes quiz parser verification', async () => {
     renderEvaluations();
 
     fireEvent.click(screen.getByRole('button', { name: /Buat Soal/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Soal Baru' })).toBeInTheDocument();
     expect(
       await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 }),
     ).toBeInTheDocument();
+
+    // Must render full-screen, not inside a modal dialog
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Defaults to Visual Mode with Markdown and Preview tabs
     expect(screen.getByRole('tab', { name: 'Visual' })).toHaveAttribute('aria-selected', 'true');
@@ -82,7 +91,7 @@ describe('EvaluationsSection', () => {
     expect(screen.getByText(/Format kuis interaktif:/i)).toBeInTheDocument();
 
     // Fill title
-    const titleInput = screen.getByLabelText('Judul') as HTMLInputElement;
+    const titleInput = screen.getByRole('textbox', { name: 'Judul' }) as HTMLInputElement;
     expect(titleInput.maxLength).toBe(INPUT_LIMITS.title);
     fireEvent.change(titleInput, { target: { value: 'Kuis Visual Kelas Demo A' } });
 
@@ -130,7 +139,8 @@ describe('EvaluationsSection', () => {
     expect(toast.success).toHaveBeenCalledWith('Catatan disimpan');
     expect(savedId).not.toBe('');
 
-    // Card shows detected quiz count and launches interactive quiz view
+    // Navigate back to evaluations list — card shows detected quiz count and launches interactive quiz view
+    fireEvent.click(screen.getByRole('button', { name: /Kembali/i }));
     expect(await screen.findByText(/2\s+Soal/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Mulai Kuis/i }));
     expect(await screen.findByTestId('quiz-route')).toBeInTheDocument();
@@ -142,7 +152,7 @@ describe('EvaluationsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buat Soal/i }));
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
-    fireEvent.change(screen.getByLabelText('Judul'), { target: { value: 'Kuis Markdown' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Judul' }), { target: { value: 'Kuis Markdown' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
 
     const textarea = screen.getByRole('textbox', {
@@ -178,7 +188,7 @@ describe('EvaluationsSection', () => {
     });
   });
 
-  it('round-trips existing quiz syntax (* and - markers, [*], math) through Visual Mode without escaping or corruption', async () => {
+  it('round-trips existing quiz syntax (* and - markers, [*], math) through full-screen Visual Mode without escaping or corruption', async () => {
     const existingQuiz = [
       '## Soal 1',
       '',
@@ -211,8 +221,8 @@ describe('EvaluationsSection', () => {
     expect(await screen.findByText('Kuis Round-Trip')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Catatan' }));
 
-    expect(await screen.findByRole('heading', { name: 'Edit Soal' })).toBeInTheDocument();
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Existing quiz content renders directly in Visual Mode
     const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
@@ -269,6 +279,7 @@ describe('EvaluationsSection', () => {
         scopedClassName="Kelas Demo A"
         embedded
       />,
+      '/classes/class-demo-a',
     );
 
     // Open view dialog and verify Content Zoom + Start Quiz button
@@ -279,16 +290,17 @@ describe('EvaluationsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Perbesar konten/i }));
     expect(viewport).toHaveAttribute('data-content-zoom', '1.1');
 
-    // Close view dialog and verify scoped Class Detail create modal
+    // Close view dialog and open full-screen create editor in scoped Class Detail mode
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     fireEvent.click(screen.getByRole('button', { name: /Buat Soal/i }));
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const scopedClassInput = screen.getByLabelText('Terkait Kelas (Opsional)') as HTMLInputElement;
     expect(scopedClassInput).toBeDisabled();
     expect(scopedClassInput.value).toBe('Kelas Demo A');
 
-    fireEvent.change(screen.getByLabelText('Judul'), { target: { value: 'Evaluasi Baru Scoped' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Judul' }), { target: { value: 'Evaluasi Baru Scoped' } });
     fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
     await waitFor(() => {
@@ -315,7 +327,7 @@ describe('EvaluationsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buat Soal/i }));
     await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
 
-    fireEvent.change(screen.getByLabelText('Judul'), { target: { value: 'Evaluasi Panjang' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Judul' }), { target: { value: 'Evaluasi Panjang' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
     const textarea = screen.getByRole('textbox', { name: /Markdown Source Mode/i });
     const oversizedContent = 'a'.repeat(INPUT_LIMITS.noteContent + 1);
@@ -329,22 +341,27 @@ describe('EvaluationsSection', () => {
       );
     });
 
-    expect(screen.getByRole('heading', { name: 'Soal Baru' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Judul' })).toHaveValue('Evaluasi Panjang');
     expect(await db.notes.count()).toBe(0);
   });
 
   it('renders cleanly in English and dark theme with English Quiz Template insertion', async () => {
     useUiStore.setState({ language: 'en' });
 
-    renderEvaluations(
+    render(
       <ThemeProvider defaultTheme="dark">
-        <EvaluationsSection />
+        <MemoryRouter initialEntries={['/evaluations']}>
+          <Routes>
+            <Route path="/evaluations" element={<EvaluationsSection />} />
+            <Route path="/evaluations/new" element={<EvaluationEditView />} />
+          </Routes>
+        </MemoryRouter>
       </ThemeProvider>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Write Question/i }));
-    expect(await screen.findByRole('heading', { name: 'New Question' })).toBeInTheDocument();
     expect(await screen.findByRole('toolbar', { name: 'Formatting Toolbar' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Visual' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Markdown' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Preview' })).toBeInTheDocument();
