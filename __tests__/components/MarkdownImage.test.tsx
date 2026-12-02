@@ -1,15 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 
 import {
   getImageSourcePolicy,
   MarkdownImage,
   parseImageAlt,
 } from '@/components/ui/MarkdownImage';
+import { MarkdownRenderer } from '@/components/ui/MarkdownRenderer';
 import { db } from '@/db/database';
-import { preprocessMarkdown } from '@/lib/preprocessMarkdown';
 import { useUiStore } from '@/store/uiStore';
 
 const IMAGE_FORMATS = [
@@ -182,18 +180,12 @@ describe('MarkdownImage security policy', () => {
 describe('MarkdownImage rendering pipeline (integration)', () => {
   beforeEach(() => useUiStore.setState({ language: 'id' }));
 
-  const markdownComponents = {
-    img: ({ src, alt }: { src?: string; alt?: string }) => (
-      <MarkdownImage src={src} alt={alt} isDark={false} presentationMode />
-    ),
-  };
-
   it('creates an <img> for every format through the real markdown pipeline', () => {
     for (const { ext, desc } of IMAGE_FORMATS) {
       const { unmount } = render(
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-          {preprocessMarkdown(`![kanan|40%|${desc}](/images/photo.${ext})`)}
-        </ReactMarkdown>,
+        <MarkdownRenderer isDark={false} presentationMode>
+          {`![kanan|40%|${desc}](/images/photo.${ext})`}
+        </MarkdownRenderer>,
       );
       expect(screen.getByRole('img', { name: desc })).toHaveAttribute(
         'src',
@@ -206,9 +198,9 @@ describe('MarkdownImage rendering pipeline (integration)', () => {
   it('creates an <img> for a JPG URL containing balanced parentheses', () => {
     const url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Sel_(biologi).jpg/320px-Sel_(biologi).jpg';
     const { unmount } = render(
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {preprocessMarkdown(`![kanan|40%|Foto](${url})`)}
-      </ReactMarkdown>,
+      <MarkdownRenderer isDark={false} presentationMode>
+        {`![kanan|40%|Foto](${url})`}
+      </MarkdownRenderer>,
     );
     // With the old [^)]+ hoisting regex this markdown was truncated into literal
     // text and no <img> was created at all.

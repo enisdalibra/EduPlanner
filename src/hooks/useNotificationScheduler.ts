@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { format, isSameDay } from 'date-fns';
 import { db } from '@/db/database';
 import { selectScheduleNotificationContent } from '@/lib/notificationPrivacy';
 import { getScheduleOccurrences } from '@/lib/scheduleUtils';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useUiStore } from '@/store/uiStore';
+
+function formatLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isSameLocalDay(left: Date, right: Date): boolean {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
 
 export function useNotificationScheduler() {
   const navigate = useNavigate();
@@ -62,7 +76,7 @@ export function useNotificationScheduler() {
       }
 
       const now = new Date();
-      const todayStr = format(now, 'yyyy-MM-dd');
+      const todayStr = formatLocalIsoDate(now);
 
       schedules.forEach(schedule => {
         // Skip if reminders are disabled
@@ -73,7 +87,7 @@ export function useNotificationScheduler() {
 
         // Verify if the schedule has a session today
         const occurrences = getScheduleOccurrences(schedule, now);
-        const isScheduledToday = occurrences.some(date => isSameDay(date, now));
+        const isScheduledToday = occurrences.some(date => isSameLocalDay(date, now));
         if (!isScheduledToday) return;
 
         // Calculate early reminder target time

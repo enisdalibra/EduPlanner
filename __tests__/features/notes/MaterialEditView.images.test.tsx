@@ -53,6 +53,14 @@ function renderMaterialEdit(route = '/materials/new') {
   );
 }
 
+async function openMarkdownSourceTextarea(): Promise<HTMLTextAreaElement> {
+  const markdownTab = await screen.findByRole('tab', { name: 'Markdown' });
+  fireEvent.click(markdownTab);
+  return (await screen.findByPlaceholderText(
+    /Tulis materi ajar Anda/i,
+  )) as HTMLTextAreaElement;
+}
+
 describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
   const originalCreateImageBitmap = globalThis.createImageBitmap;
   const originalCreateObjectURL = URL.createObjectURL;
@@ -83,9 +91,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
   it('inserts a Local Image Asset via toolbar file picker at cursor, resets input value, and renders offline in Preview', async () => {
     const { container } = renderMaterialEdit();
 
-    const textarea = (await screen.findByPlaceholderText(
-      /Tulis materi ajar Anda/i,
-    )) as HTMLTextAreaElement;
+    const textarea = await openMarkdownSourceTextarea();
     fireEvent.change(textarea, { target: { value: 'Paragraf awal\n\nParagraf akhir' } });
     textarea.setSelectionRange(13, 13);
 
@@ -131,7 +137,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     });
 
     // Switching to Preview renders the Local Image Asset offline via blob: ObjectURL
-    fireEvent.click(screen.getByRole('button', { name: /Pratinjau|Preview/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pratinjau|Preview/i }));
     const previewImages = await screen.findAllByRole('img', { name: 'diagram-sel' });
     expect(previewImages.length).toBeGreaterThanOrEqual(1);
     expect(previewImages[0]).toHaveAttribute(
@@ -143,13 +149,11 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
   it('supports drag-and-drop with visual drop target feedback for multiple images', async () => {
     renderMaterialEdit();
 
-    const textarea = (await screen.findByPlaceholderText(
-      /Tulis materi ajar Anda/i,
-    )) as HTMLTextAreaElement;
+    const textarea = await openMarkdownSourceTextarea();
     fireEvent.change(textarea, { target: { value: 'Pendahuluan' } });
     textarea.setSelectionRange(11, 11);
 
-    const dropZone = textarea.parentElement as HTMLElement;
+    const dropZone = textarea.closest('[data-document-editor]') as HTMLElement;
     const files = [makePngFile('gambar-1.png'), makeJpegFile('gambar-2.jpg')];
 
     fireEvent.dragEnter(dropZone, {
@@ -184,9 +188,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     const titleInput = (await screen.findByPlaceholderText(
       /Misal: Bab 1/i,
     )) as HTMLInputElement;
-    const textarea = (await screen.findByPlaceholderText(
-      /Tulis materi ajar Anda/i,
-    )) as HTMLTextAreaElement;
+    const textarea = await openMarkdownSourceTextarea();
 
     // 1. Plain-text paste in textarea MUST NOT call preventDefault()
     const plainTextareaPaste = createEvent.paste(textarea, {
@@ -233,9 +235,7 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
   it('rejects unsupported types, spoofed magic bytes, and oversized images with toast errors without corrupting text', async () => {
     const { container } = renderMaterialEdit();
 
-    const textarea = (await screen.findByPlaceholderText(
-      /Tulis materi ajar Anda/i,
-    )) as HTMLTextAreaElement;
+    const textarea = await openMarkdownSourceTextarea();
     const originalText = 'Teks materi yang tidak boleh rusak';
     fireEvent.change(textarea, { target: { value: originalText } });
 
@@ -300,10 +300,8 @@ describe('MaterialEditView Local Image Asset insertion (ENI-100)', () => {
     );
 
     const { container } = renderMaterialEdit();
-    const textarea = (await screen.findByPlaceholderText(
-      /Tulis materi ajar Anda/i,
-    )) as HTMLTextAreaElement;
-    const dropZone = textarea.parentElement as HTMLElement;
+    const textarea = await openMarkdownSourceTextarea();
+    const dropZone = textarea.closest('[data-document-editor]') as HTMLElement;
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const insertButton = screen.getByRole('button', { name: /Sisipkan Gambar/i });
 

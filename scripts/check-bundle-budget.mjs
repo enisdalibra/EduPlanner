@@ -61,6 +61,14 @@ const mermaidEntries = Object.entries(manifest).filter(([key, entry]) =>
 );
 assertLazyOnly('Mermaid', mermaidEntries, 1);
 
+const editorEntries = Object.entries(manifest).filter(([key, entry]) =>
+  key.includes('VisualEditorPane') ||
+  key.includes('node_modules/@tiptap') ||
+  key.includes('node_modules/prosemirror') ||
+  entry.file.includes('VisualEditorPane')
+);
+assertLazyOnly('Document Editor', editorEntries, 1);
+
 async function precacheFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = await Promise.all(entries.map(async (entry) => {

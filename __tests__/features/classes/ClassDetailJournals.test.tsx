@@ -101,12 +101,13 @@ describe('ClassDetailView teacher journals tab', () => {
     fireEvent.click(addButton);
 
     const titleInput = await screen.findByPlaceholderText(/jurnal kelas xii/i);
-    const contentInput = screen.getByPlaceholderText(/tulis catatan jurnal/i);
     const classInput = await screen.findByDisplayValue('Kelas XIB');
 
     expect(classInput).toBeDisabled();
 
     fireEvent.change(titleInput, { target: { value: 'Jurnal Baru XIB' } });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Markdown' }));
+    const contentInput = await screen.findByPlaceholderText(/tulis catatan jurnal/i);
     fireEvent.change(contentInput, { target: { value: 'Refleksi mengajar hari ini di XIB.' } });
     fireEvent.click(screen.getByRole('button', { name: /simpan/i }));
 

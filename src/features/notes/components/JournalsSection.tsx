@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/db/database";
 import { getSubjectsForClass } from "@/lib/subjectRelations";
@@ -11,7 +11,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { NoteMarkdownEditor } from "./NoteMarkdownEditor";
+import {
+  DocumentEditor,
+  type DocumentEditorHandle,
+  type DocumentEditorMode,
+} from "@/components/editor/DocumentEditor";
+import { useDocumentEditorImageInsert } from "../hooks/useDocumentEditorImageInsert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { toast } from "sonner";
@@ -55,11 +60,26 @@ export function JournalsSection({
   // Edit/Create Dialog
   const [isOpen, setIsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorSessionKey, setEditorSessionKey] = useState(0);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
   const [selectedClassId, setSelectedClassId] = useState<string>(classId ?? "all");
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("none");
-  const [editorMode, setEditorMode] = useState<"write" | "preview">("write");
+  const [editorMode, setEditorMode] = useState<DocumentEditorMode>("visual");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const titleInputId = useId();
+  const scopedClassInputId = useId();
+  const editorRef = useRef<DocumentEditorHandle>(null);
+
+  const imageInsert = useDocumentEditorImageInsert({
+    editorRef,
+    content: newContent,
+    setContent: setNewContent,
+    editorMode,
+    setEditorMode,
+    disabled: readOnly || !isOpen,
+  });
 
   const activeClassId = classId ?? selectedClassId;
 
@@ -86,11 +106,12 @@ export function JournalsSection({
   const openNewDialog = () => {
     if (readOnly) return;
     setEditingId(null);
+    setEditorSessionKey((k) => k + 1);
     setNewTitle("");
     setNewContent("");
     setSelectedClassId(classId ?? "all");
     setSelectedSubjectId("none");
-    setEditorMode("write");
+    setEditorMode("visual");
     setIsOpen(true);
   };
 
@@ -99,11 +120,12 @@ export function JournalsSection({
     const note = notes?.find((n) => n.id === noteId);
     if (note) {
       setEditingId(note.id);
+      setEditorSessionKey((k) => k + 1);
       setNewTitle(note.title);
       setNewContent(note.content);
       setSelectedClassId(classId ?? note.classId ?? "all");
       setSelectedSubjectId(note.subjectId || "none");
-      setEditorMode("write");
+      setEditorMode("visual");
 
       setIsViewOpen(false);
       setIsOpen(true);
@@ -116,14 +138,23 @@ export function JournalsSection({
   };
 
   const handleSave = async () => {
-    if (readOnly) return;
+    if (readOnly || isSaving) return;
     if (!newTitle.trim()) {
       toast.error(t("notesPage.errorEmptyTitle"));
+      return;
+    }
+    if (newContent.length > INPUT_LIMITS.noteContent) {
+      toast.error(
+        t("notesPage.errorContentLimit", {
+          max: INPUT_LIMITS.noteContent.toLocaleString(language === "id" ? "id-ID" : "en-US"),
+        }),
+      );
       return;
     }
     const cId = classId ?? (selectedClassId === "all" ? undefined : selectedClassId);
     const sId = selectedSubjectId === "none" ? undefined : selectedSubjectId;
 
+    setIsSaving(true);
     try {
       if (editingId) {
         await updateNote(editingId, { title: newTitle, content: newContent, classId: cId, subjectId: sId });
@@ -135,6 +166,8 @@ export function JournalsSection({
       setIsOpen(false);
     } catch {
       toast.error(t("notesPage.errorSave"));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -186,83 +219,108 @@ export function JournalsSection({
 
       {/* Create / Edit Dialog */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-4xl w-full h-[90vh] flex flex-col p-0 overflow-hidden">
-          <DialogHeader className="px-6 py-4 border-b">
+        <DialogContent className="sm:max-w-4xl w-full h-[90dvh] max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden">
+          <DialogHeader className="flex-none px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 dark:border-gray-700">
             <DialogTitle>{editingId ? t("journalsPage.modalEditTitle") : t("journalsPage.modalNewTitle")}</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-            <div className="space-y-2">
-              <Label>{t("notesPage.labelTitle")}</Label>
-              <Input
-                value={newTitle}
-                maxLength={INPUT_LIMITS.title}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder={t("journalsPage.placeholderTitle")}
-              />
-            </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 sm:px-6 py-3 sm:py-4 gap-3 sm:gap-4">
+            <div className="flex-none space-y-2.5 sm:space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={titleInputId}>{t("notesPage.labelTitle")}</Label>
+                <Input
+                  id={titleInputId}
+                  value={newTitle}
+                  maxLength={INPUT_LIMITS.title}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder={t("journalsPage.placeholderTitle")}
+                />
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>{t("notesPage.labelClass")}</Label>
-                {classId ? (
-                  <Input value={resolvedScopedClassName} disabled />
-                ) : (
-                  <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder={t("notesPage.placeholderClass")}>
-                        {selectedClassId === "all"
-                          ? t("notesPage.allClasses")
-                          : classes?.find((c) => c.id === selectedClassId)?.name || t("notesPage.placeholderClass")}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor={classId ? scopedClassInputId : undefined}>{t("notesPage.labelClass")}</Label>
+                  {classId ? (
+                    <Input id={scopedClassInputId} value={resolvedScopedClassName} disabled />
+                  ) : (
+                    <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+                      <SelectTrigger className="w-full" aria-label={t("notesPage.labelClass")}>
+                        <SelectValue placeholder={t("notesPage.placeholderClass")}>
+                          {selectedClassId === "all"
+                            ? t("notesPage.allClasses")
+                            : classes?.find((c) => c.id === selectedClassId)?.name || t("notesPage.placeholderClass")}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t("notesPage.allClasses")}</SelectItem>
+                        {classes?.map((cls) => (
+                          <SelectItem key={cls.id} value={cls.id}>
+                            {cls.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>{t("notesPage.labelSubject")}</Label>
+                  <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
+                    <SelectTrigger className="w-full" aria-label={t("notesPage.labelSubject")}>
+                      <SelectValue placeholder={t("notesPage.placeholderSubject")}>
+                        {selectedSubjectId === "none"
+                          ? t("notesPage.noSubject")
+                          : subjects?.find((s) => s.id === selectedSubjectId)?.name || t("notesPage.placeholderSubject")}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">{t("notesPage.allClasses")}</SelectItem>
-                      {classes?.map((cls) => (
-                        <SelectItem key={cls.id} value={cls.id}>
-                          {cls.name}
+                      <SelectItem value="none">{t("notesPage.noSubject")}</SelectItem>
+                      {availableSubjects.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t("notesPage.labelSubject")}</Label>
-                <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={t("notesPage.placeholderSubject")}>
-                      {selectedSubjectId === "none"
-                        ? t("notesPage.noSubject")
-                        : subjects?.find((s) => s.id === selectedSubjectId)?.name || t("notesPage.placeholderSubject")}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t("notesPage.noSubject")}</SelectItem>
-                    {availableSubjects.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                </div>
               </div>
             </div>
 
-            <NoteMarkdownEditor
-              content={newContent}
-              setContent={setNewContent}
-              editorMode={editorMode}
-              setEditorMode={setEditorMode}
-              placeholder={t("journalsPage.placeholderContent")}
-              disabled={readOnly || !isOpen}
+            <input
+              ref={imageInsert.fileInputRef}
+              type="file"
+              accept={imageInsert.accept}
+              multiple
+              className="hidden"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={imageInsert.handleFileInputChange}
             />
+
+            <div className="flex-1 min-h-[160px] max-h-full flex flex-col rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900 overflow-hidden">
+              <DocumentEditor
+                key={editorSessionKey}
+                ref={editorRef}
+                value={newContent}
+                onChange={setNewContent}
+                mode={editorMode}
+                onModeChange={setEditorMode}
+                placeholder={t("journalsPage.placeholderContent")}
+                maxLength={INPUT_LIMITS.noteContent}
+                disabled={readOnly || !isOpen}
+                minHeightClassName="min-h-[140px] sm:min-h-[200px]"
+                contentMaxWidthClassName="max-w-none"
+                previewMaxWidthClassName="max-w-none"
+                {...imageInsert.editorImageProps}
+              />
+            </div>
           </div>
-          <DialogFooter className="px-6 py-4 border-t bg-gray-50 dark:bg-gray-900 m-0 -mx-0 -mb-0">
-            <Button variant="ghost" onClick={() => setIsOpen(false)}>
+          <DialogFooter className="flex-none px-4 sm:px-6 py-3.5 sm:py-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 m-0">
+            <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={isSaving}>
               {t("notesPage.btnCancel")}
             </Button>
-            <Button onClick={handleSave}>{t("notesPage.btnSave")}</Button>
+            <Button onClick={handleSave} disabled={readOnly || isSaving} aria-busy={isSaving}>
+              {t("notesPage.btnSave")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -422,6 +480,7 @@ export function JournalsSection({
                           <Button
                             variant="ghost"
                             size="icon-xs"
+                            aria-label={t("notesPage.tooltipEdit")}
                             className="text-gray-400 group-hover:text-primary"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -435,6 +494,7 @@ export function JournalsSection({
                           <Button
                             variant="ghost"
                             size="icon-xs"
+                            aria-label={t("notesPage.tooltipDelete")}
                             className="text-gray-400 hover:text-danger"
                             onClick={(e) => {
                               e.stopPropagation();

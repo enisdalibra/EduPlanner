@@ -348,3 +348,98 @@ dialog.mermaid-lightbox::backdrop {
   backdrop-filter: blur(6px);
 }
 
+/* Hybrid Document Editor (Visual Mode) */
+.edu-visual-editor .tiptap {
+  outline: none;
+  box-shadow: none;
+}
+
+.edu-visual-editor .tiptap:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.edu-visual-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: rgb(156 163 175 / 0.8);
+}
+
+.dark .edu-visual-editor .tiptap p.is-editor-empty:first-child::before {
+  color: rgb(255 255 255 / 0.25);
+}
+
+.edu-visual-editor .tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.edu-visual-editor .tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.edu-visual-editor .tiptap ul[data-type="taskList"] li > label {
+  flex: none;
+  margin-top: 0.25rem;
+  user-select: none;
+}
+
+.edu-visual-editor .tiptap ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+}
+
+.edu-visual-editor .tiptap ul[data-type="taskList"] li > div > p {
+  margin-top: 0;
+  margin-bottom: 0.25rem;
+}
+
+.edu-visual-editor .tiptap table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 1rem 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+
+.edu-visual-editor .tiptap th,
+.edu-visual-editor .tiptap td {
+  border: 1px solid rgb(209 213 219 / 0.8);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  min-width: 4rem;
+}
+
+.dark .edu-visual-editor .tiptap th,
+.dark .edu-visual-editor .tiptap td {
+  border-color: rgb(255 255 255 / 0.16);
+}
+
+.edu-visual-editor .tiptap th {
+  background-color: rgb(243 244 246 / 0.8);
+  font-weight: 600;
+  text-align: left;
+}
+
+.dark .edu-visual-editor .tiptap th {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+.edu-visual-editor .tiptap .selectedCell {
+  background-color: rgb(98 70 234 / 0.12);
+}
+
+.edu-visual-editor .tiptap a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .edu-visual-editor .tiptap a {
+  color: color-mix(in srgb, var(--primary) 65%, white);
+}
+
