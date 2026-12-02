@@ -9,11 +9,36 @@ import React, {
   useState,
 } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { Placeholder } from '@tiptap/extensions';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Blockquote } from '@tiptap/extension-blockquote';
+import { Bold } from '@tiptap/extension-bold';
+import { Code } from '@tiptap/extension-code';
+import { CodeBlock } from '@tiptap/extension-code-block';
+import { Document } from '@tiptap/extension-document';
+import { HardBreak } from '@tiptap/extension-hard-break';
+import { Heading } from '@tiptap/extension-heading';
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
+import { Italic } from '@tiptap/extension-italic';
+import {
+  BulletList,
+  ListItem,
+  ListKeymap,
+  OrderedList,
+  TaskItem,
+  TaskList,
+} from '@tiptap/extension-list';
+import { Paragraph } from '@tiptap/extension-paragraph';
+import { Strike } from '@tiptap/extension-strike';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Text } from '@tiptap/extension-text';
+import {
+  Dropcursor,
+  Gapcursor,
+  Placeholder,
+  TrailingNode,
+  UndoRedo,
+} from '@tiptap/extensions';
 import { EduImageExtension } from './EduImageExtension';
+import { EduLinkExtension } from './EduLinkExtension';
 import { FormattingToolbar, TableControlsBar } from './FormattingToolbar';
 import {
   BLOCK_MATH_TEMPLATE,
@@ -93,17 +118,31 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
 
     const extensions = useMemo(
       () => [
-        StarterKit.configure({
-          // Explicitly disable underline (HTML-only) per ADR-0004
-          underline: false,
-          heading: {
-            levels: [1, 2, 3, 4, 5, 6],
-          },
-          link: {
-            openOnClick: false,
-            autolink: false,
-          },
+        // Composed directly without StarterKit to omit HTML-only Underline (ADR-0004)
+        // and @tiptap/extension-link's unused linkifyjs dependency (~87 KiB).
+        Document,
+        Paragraph,
+        Text,
+        Bold,
+        Italic,
+        Strike,
+        Code,
+        Heading.configure({
+          levels: [1, 2, 3, 4, 5, 6],
         }),
+        Blockquote,
+        CodeBlock,
+        HorizontalRule,
+        HardBreak,
+        BulletList,
+        OrderedList,
+        ListItem,
+        ListKeymap,
+        Dropcursor,
+        Gapcursor,
+        TrailingNode,
+        UndoRedo,
+        EduLinkExtension,
         Placeholder.configure({
           placeholder: placeholder ?? '',
         }),
