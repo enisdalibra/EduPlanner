@@ -32,6 +32,14 @@ function renderEvaluations(ui: React.ReactElement = <EvaluationsSection />) {
   );
 }
 
+async function selectInsertMenuItem(name: RegExp, triggerName = /Sisipkan elemen/i) {
+  await waitFor(() => {
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: triggerName }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('EvaluationsSection', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -79,16 +87,14 @@ describe('EvaluationsSection', () => {
     fireEvent.change(titleInput, { target: { value: 'Kuis Visual Kelas Demo A' } });
 
     // Insert Quiz Template twice in Visual Mode — question numbering must increment accurately
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     const visualEditor = screen.getByRole('textbox', { name: /Visual Mode/i });
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('Soal 1');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('Soal 2');
@@ -148,8 +154,7 @@ describe('EvaluationsSection', () => {
     textarea.setSelectionRange(19, 19);
 
     // Insert first question at cursor (between Petunjuk Pengerjaan and Penutup)
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(textarea.value).toContain('## Soal 1');
@@ -165,8 +170,7 @@ describe('EvaluationsSection', () => {
     const endPos = textarea.value.length;
     textarea.setSelectionRange(endPos, endPos);
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(textarea.value).toContain('## Soal 2');
@@ -218,14 +222,12 @@ describe('EvaluationsSection', () => {
 
     // Edit existing quiz in Visual Mode via Formatting Toolbar (insert inline math at cursor)
     // and insert a 3rd question -> must number as Soal 3 and preserve Soal 1 & 2 intact
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Inline/i }));
+    await selectInsertMenuItem(/Rumus Inline/i);
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('$E = mc^2$');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    await selectInsertMenuItem(/Template Kuis/i);
 
     await waitFor(() => {
       expect(visualEditor).toHaveTextContent('Soal 3');

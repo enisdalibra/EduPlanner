@@ -102,6 +102,8 @@ export function FormattingToolbar({
   const moreButtonRef = useRef<HTMLButtonElement>(null);
 
   const [tier, setTier] = useState<ToolbarTier>('full');
+  const [insertMenuOpen, setInsertMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   // Measure available toolbar width so secondary controls collapse cleanly
@@ -454,7 +456,7 @@ export function FormattingToolbar({
         )}
 
         {/* Insert (+) rich educational blocks menu */}
-        <DropdownMenu>
+        <DropdownMenu open={insertMenuOpen} onOpenChange={setInsertMenuOpen}>
           <DropdownMenuTrigger
             render={
               <button
@@ -489,7 +491,12 @@ export function FormattingToolbar({
                 <Icon name="account_tree" className="w-4 h-4" />
                 <span>{t('documentEditor.insertMermaid')}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setImageDialogOpen(true)}>
+              <DropdownMenuItem
+                onClick={() => {
+                  setInsertMenuOpen(false);
+                  setImageDialogOpen(true);
+                }}
+              >
                 <Icon name="image" className="w-4 h-4" />
                 <span>{t('documentEditor.insertImage')}</span>
               </DropdownMenuItem>
@@ -508,7 +515,7 @@ export function FormattingToolbar({
 
         {/* Responsive Overflow "More (...)" menu */}
         {hasOverflow && (
-          <DropdownMenu>
+          <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
             <DropdownMenuTrigger
               render={
                 <button
@@ -586,7 +593,12 @@ export function FormattingToolbar({
                   <span>{t('documentEditor.inlineCode')}</span>
                 </DropdownMenuItem>
                 {(tier === 'compact' || tier === 'minimal') && (
-                  <DropdownMenuItem onClick={() => onLinkPopoverOpenChange(true)}>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onLinkPopoverOpenChange(true);
+                    }}
+                  >
                     <Icon name="link" className="w-4 h-4" />
                     <span>{t('documentEditor.link')}</span>
                   </DropdownMenuItem>

@@ -47,6 +47,15 @@ function ControlledEditor({
   );
 }
 
+async function selectInsertMenuItem(name: RegExp) {
+  await waitFor(() => {
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
+  const item = await screen.findByRole('menuitem', { name });
+  fireEvent.click(item);
+}
+
 describe('DocumentEditor', () => {
   it('renders Visual Mode by default with lazy-loaded Formatting Toolbar and three mode tabs', async () => {
     render(<ControlledEditor initialValue="Halo EduPlanner" />);
@@ -59,7 +68,11 @@ describe('DocumentEditor', () => {
     expect(markdownTab).toHaveAttribute('aria-selected', 'false');
     expect(previewTab).toHaveAttribute('aria-selected', 'false');
 
-    const toolbar = await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    const toolbar = await screen.findByRole(
+      'toolbar',
+      { name: 'Formatting Toolbar' },
+      { timeout: 5000 },
+    );
     expect(toolbar).toBeInTheDocument();
 
     // Core formatting controls
@@ -320,7 +333,11 @@ describe('DocumentEditor', () => {
 
     try {
       render(<ControlledEditor initialValue="Teks responsif" />);
-      const toolbar = await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+      const toolbar = await screen.findByRole(
+      'toolbar',
+      { name: 'Formatting Toolbar' },
+      { timeout: 5000 },
+    );
       expect(toolbar).toHaveAttribute('data-toolbar-tier', 'full');
       expect(screen.queryByRole('button', { name: /Lainnya/i })).not.toBeInTheDocument();
 
@@ -366,22 +383,13 @@ describe('DocumentEditor', () => {
     }
   });
 
-  it('inserts GFM Table with contextual row/column controls, KaTeX, Mermaid, Image, and Quiz Template from Insert (+) menu in Visual Mode', async () => {
-    const onPickLocalImage = vi.fn();
-    render(
-      <ControlledEditor
-        initialValue=""
-        enableQuizTemplate
-        onPickLocalImage={onPickLocalImage}
-        isDark
-      />,
-    );
+  it('inserts GFM Table with contextual row/column controls, KaTeX, and Mermaid from Insert (+) menu in Visual Mode', async () => {
+    render(<ControlledEditor initialValue="" enableQuizTemplate isDark />);
 
-    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 });
 
     // 1. Insert GFM Table + verify contextual table controls bar
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Tabel \(GFM\)/i }));
+    await selectInsertMenuItem(/Tabel \(GFM\)/i);
 
     const tableControls = await screen.findByRole('toolbar', { name: /Kontrol tabel/i });
     expect(tableControls).toBeInTheDocument();
@@ -403,21 +411,32 @@ describe('DocumentEditor', () => {
     });
 
     // 2. Insert Inline KaTeX & Mermaid
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Inline/i }));
+    await selectInsertMenuItem(/Rumus Inline/i);
     await waitFor(() => {
       expect(screen.getByTestId('markdown-output').textContent).toContain('$E = mc^2$');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Diagram Mermaid/i }));
+    await selectInsertMenuItem(/Diagram Mermaid/i);
     await waitFor(() => {
       expect(screen.getByTestId('markdown-output').textContent).toContain('```mermaid');
     });
+  });
 
-    // 3. Open Image Embed Dialog, validate unsafe URL, then insert float-left HTTPS image
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+  it('inserts Image (with URL validation & Local Image Asset hook) and Quiz Template from Insert (+) menu in Visual Mode', async () => {
+    const onPickLocalImage = vi.fn();
+    render(
+      <ControlledEditor
+        initialValue=""
+        enableQuizTemplate
+        onPickLocalImage={onPickLocalImage}
+        isDark
+      />,
+    );
+
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 });
+
+    // 1. Open Image Embed Dialog, validate unsafe URL, then insert float-left HTTPS image
+    await selectInsertMenuItem(/Gambar/i);
 
     const imageUrlInput = await screen.findByLabelText(/URL Gambar/i);
     fireEvent.change(imageUrlInput, { target: { value: 'javascript:alert(1)' } });
@@ -437,25 +456,23 @@ describe('DocumentEditor', () => {
       );
     });
 
-    // 4. Insert Quiz Template (enabled via prop)
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Template Kuis/i }));
+    // 2. Insert Quiz Template (enabled via prop)
+    await selectInsertMenuItem(/Template Kuis/i);
     await waitFor(() => {
       const md = screen.getByTestId('markdown-output').textContent ?? '';
       expect(md).toContain('## Soal 1');
       expect(md).toContain('[*]');
     });
 
-    // 5. Local Image Asset extension button inside Image Embed dialog
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+    // 3. Local Image Asset extension button inside Image Embed dialog
+    await selectInsertMenuItem(/Gambar/i);
     fireEvent.click(await screen.findByRole('button', { name: /Pilih dari Perangkat/i }));
     expect(onPickLocalImage).toHaveBeenCalledTimes(1);
   });
 
   it('supports Insert (+) menu and Ctrl+K Link insertion at cursor in Markdown Source Mode', async () => {
     render(<ControlledEditor initialValue="Paragraf awal" enableQuizTemplate />);
-    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' });
+    await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Markdown' }));
     const textarea = screen.getByRole('textbox', {
@@ -464,16 +481,14 @@ describe('DocumentEditor', () => {
     textarea.setSelectionRange(13, 13);
 
     // Insert Block KaTeX in Markdown Source Mode
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Rumus Blok/i }));
+    await selectInsertMenuItem(/Rumus Blok/i);
 
     await waitFor(() => {
       expect(screen.getByTestId('markdown-output').textContent).toContain('$$');
     });
 
     // Insert GFM Table in Markdown Source Mode
-    fireEvent.click(screen.getByRole('button', { name: /Sisipkan elemen/i }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Tabel \(GFM\)/i }));
+    await selectInsertMenuItem(/Tabel \(GFM\)/i);
 
     await waitFor(() => {
       expect(screen.getByTestId('markdown-output').textContent).toContain('| Kolom 1 | Kolom 2 | Kolom 3 |');

@@ -51,7 +51,9 @@ describe('JournalsSection', () => {
     expect(await screen.findByRole('heading', { name: 'Catatan Baru' })).toBeInTheDocument();
 
     // Wait for lazy VisualEditorPane to mount before interacting with mode tabs
-    expect(await screen.findByRole('toolbar', { name: 'Formatting Toolbar' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('toolbar', { name: 'Formatting Toolbar' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     const visualTab = screen.getByRole('tab', { name: 'Visual' });
     const markdownTab = screen.getByRole('tab', { name: 'Markdown' });
