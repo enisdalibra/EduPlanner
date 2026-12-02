@@ -108,12 +108,13 @@ describe('ClassDetailView evaluations tab', () => {
     fireEvent.click(addButton);
 
     const titleInput = await screen.findByPlaceholderText(/soal uts matematika/i);
-    const contentInput = screen.getByPlaceholderText(/tulis butir soal evaluasi/i);
     const classInput = await screen.findByDisplayValue('Kelas XIA');
 
     expect(classInput).toBeDisabled();
 
     fireEvent.change(titleInput, { target: { value: 'Evaluasi Baru XIA' } });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Markdown' }));
+    const contentInput = await screen.findByPlaceholderText(/tulis butir soal evaluasi/i);
     fireEvent.change(contentInput, { target: { value: '## Soal 1\nPertanyaan?\n\n* A [*]\n* B' } });
     fireEvent.click(screen.getByRole('button', { name: /simpan/i }));
 

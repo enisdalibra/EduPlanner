@@ -369,7 +369,18 @@ const VisualEditorPane = forwardRef<VisualEditorPaneHandle, VisualEditorPaneProp
           insertMarkdown(markdown);
         },
         insertQuizTemplate: () => {
-          insertMarkdown(buildQuizTemplate(lastSerializedRef.current, t));
+          if (!editor) return;
+          const snippet = buildQuizTemplate(lastSerializedRef.current, t);
+          const parsed = markdownToTipTapDoc(snippet);
+          const { $from } = editor.state.selection;
+          // Insert after the enclosing top-level block when the cursor is inside a nested block
+          // (e.g. a bulletList from a previous question) so `## Soal N` stays top-level.
+          if ($from.depth > 1) {
+            const insertPos = $from.after(1);
+            editor.chain().focus().insertContentAt(insertPos, parsed.content).run();
+          } else {
+            editor.chain().focus().insertContent(parsed.content).run();
+          }
         },
       }),
       [editor, insertMarkdown, t],

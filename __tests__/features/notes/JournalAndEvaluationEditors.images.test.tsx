@@ -120,9 +120,11 @@ describe.each(EDITOR_CONFIGS)(
 
       const dialog = await screen.findByRole('dialog');
       const titleInput = within(dialog).getByPlaceholderText(titlePlaceholder) as HTMLInputElement;
-      const textarea = within(dialog).getByPlaceholderText(
+      const markdownTab = await within(dialog).findByRole('tab', { name: 'Markdown' });
+      fireEvent.click(markdownTab);
+      const textarea = (await within(dialog).findByPlaceholderText(
         contentPlaceholder,
-      ) as HTMLTextAreaElement;
+      )) as HTMLTextAreaElement;
 
       return { dialog, titleInput, textarea };
     }
@@ -140,8 +142,10 @@ describe.each(EDITOR_CONFIGS)(
       expect(fileInput.multiple).toBe(true);
 
       const clickSpy = vi.spyOn(fileInput, 'click');
-      const insertButton = within(dialog).getByRole('button', { name: /Sisipkan Gambar/i });
-      fireEvent.click(insertButton);
+      fireEvent.click(within(dialog).getByRole('button', { name: /Sisipkan elemen/i }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Gambar/i }));
+      const pickLocalButton = await screen.findByRole('button', { name: /Pilih dari Perangkat/i });
+      fireEvent.click(pickLocalButton);
       expect(clickSpy).toHaveBeenCalledTimes(1);
 
       fireEvent.change(fileInput, { target: { files: [makePngFile('diagram-kelas.png')] } });
@@ -169,7 +173,7 @@ describe.each(EDITOR_CONFIGS)(
       expect(toast.success).toHaveBeenCalledTimes(1);
 
       // Preview tab renders the Local Image Asset offline via blob: ObjectURL
-      fireEvent.click(within(dialog).getByRole('button', { name: /Pratinjau|Preview/i }));
+      fireEvent.click(within(dialog).getByRole('tab', { name: /Pratinjau|Preview/i }));
       const previewImg = await within(dialog).findByRole('img', { name: 'diagram-kelas' });
       expect(previewImg).toHaveAttribute('src', 'blob:https://eduplanner.local/mock-local-asset');
 
@@ -189,7 +193,7 @@ describe.each(EDITOR_CONFIGS)(
       fireEvent.change(textarea, { target: { value: 'Pendahuluan' } });
       textarea.setSelectionRange(11, 11);
 
-      const dropZone = textarea.parentElement as HTMLElement;
+      const dropZone = textarea.closest('[data-document-editor]') as HTMLElement;
       const files = [makePngFile('gambar-1.png'), makeJpegFile('gambar-2.jpg')];
 
       fireEvent.dragEnter(dropZone, {
