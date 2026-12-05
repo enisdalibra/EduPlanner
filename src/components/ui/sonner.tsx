@@ -1,10 +1,14 @@
-"use client"
-
 import * as React from "react"
-import { useTheme } from "next-themes"
+import {
+  CircleCheck,
+  Info,
+  Loader2,
+  OctagonX,
+  TriangleAlert,
+} from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { Icon } from "@/components/ui/icon";
 
+import { useTheme } from "@/hooks/useTheme"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -14,21 +18,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
-        success: (
-          <Icon name="check_circle" className="size-4" />
-        ),
-        info: (
-          <Icon name="info" className="size-4" />
-        ),
-        warning: (
-          <Icon name="warning" className="size-4" />
-        ),
-        error: (
-          <Icon name="cancel" className="size-4" />
-        ),
-        loading: (
-          <Icon name="progress_activity" className="size-4 animate-spin" />
-        ),
+        success: <CircleCheck className="size-4 text-success" aria-hidden="true" />,
+        info: <Info className="size-4 text-primary" aria-hidden="true" />,
+        warning: <TriangleAlert className="size-4 text-warning" aria-hidden="true" />,
+        error: <OctagonX className="size-4 text-destructive" aria-hidden="true" />,
+        loading: <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />,
       }}
       style={
         {
