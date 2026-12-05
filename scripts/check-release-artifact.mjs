@@ -36,7 +36,8 @@ const REQUIRED_FILES = new Set([
   "icons/favicon-32.png",
 ]);
 const REQUIRED_NOTICE_MARKERS = [
-  "Inter font",
+  "Geist font",
+  "Geist Mono font",
   "SIL OPEN FONT LICENSE Version 1.1",
   "Material Symbols Rounded",
   "Apache License",

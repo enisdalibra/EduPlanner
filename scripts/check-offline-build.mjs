@@ -26,8 +26,8 @@ const expectedManifest = {
   start_url: './',
   scope: './',
   display: 'standalone',
-  background_color: '#F8FAFC',
-  theme_color: '#2563EB',
+  background_color: '#FFFFFF',
+  theme_color: '#1447E6',
 };
 for (const [field, expected] of Object.entries(expectedManifest)) {
   if (webManifest[field] !== expected) {
@@ -74,6 +74,10 @@ for (const htmlIcon of [
   }
 }
 
+if (!indexHtml.includes('name="theme-color" content="#1447E6"')) {
+  throw new Error('HTML metadata theme-color must match #1447E6.');
+}
+
 const missing = [
   'index.html',
   'manifest.webmanifest',
@@ -91,6 +95,16 @@ const subsetFonts = [...generatedAssets].filter((file) =>
   /material-symbols-rounded-subset.*\.woff2$/.test(file)
 );
 if (subsetFonts.length !== 1) throw new Error('The subset Material Symbols font is not precached.');
+
+const geistFonts = [...generatedAssets].filter((file) =>
+  /geist-latin-wght-normal.*\.woff2$/.test(file)
+);
+if (geistFonts.length < 1) throw new Error('The local Geist variable font is not precached.');
+
+const geistMonoFonts = [...generatedAssets].filter((file) =>
+  /geist-mono-latin-wght-normal.*\.woff2$/.test(file)
+);
+if (geistMonoFonts.length < 1) throw new Error('The local Geist Mono variable font is not precached.');
 
 try {
   await access(path.join(dist, 'registerSW.js'));

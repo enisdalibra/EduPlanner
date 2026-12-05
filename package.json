@@ -46,7 +46,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
-    "@fontsource/inter": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "@tanstack/react-virtual": "^3.14.9",
     "@tiptap/extension-image": "^3.35.1",
     "@tiptap/extension-table": "^3.35.1",
@@ -59,6 +60,7 @@
     "dexie": "^4.4.4",
     "dexie-react-hooks": "^4.4.0",
     "katex": "^0.19.1",
+    "lucide-react": "^1.88.0",
     "mermaid": "^12.3.0",
     "next-themes": "^0.4.6",
     "react": "^19.2.7",
