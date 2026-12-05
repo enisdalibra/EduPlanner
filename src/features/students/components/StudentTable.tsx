@@ -9,7 +9,7 @@ import {
   type Student,
 } from "@/db/database";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 interface StudentTableProps {
   students: Student[] | undefined;
@@ -70,12 +71,12 @@ export function StudentTable({
 
   return (
     <Card className="flex h-[600px] max-h-[70vh] flex-col overflow-hidden py-0">
-      <div
-        ref={parentRef}
-        className="relative flex-1 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        tabIndex={0}
+      <Table
+        containerRef={parentRef}
+        containerClassName="flex-1 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        containerProps={{ tabIndex: 0 }}
+        className="min-w-[640px] table-fixed border-collapse"
       >
-        <Table className="min-w-[640px] table-fixed border-collapse">
           <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-xs">
             <TableRow className="flex w-full hover:bg-transparent">
               <TableHead className="flex flex-1 items-center px-4">
@@ -158,15 +159,15 @@ export function StudentTable({
                     </TableCell>
                     <TableCell className="flex w-32 items-center justify-end gap-1 px-4 text-right">
                       <SimpleTooltip content={t("studentsPage.tooltipProfile")}>
-                        <Link to={`/students/${student.id}`}>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`${t("studentsPage.tooltipProfile")} ${student.name}`}
-                            className="text-muted-foreground hover:text-foreground"
-                          >
-                            <Eye className="size-4" aria-hidden="true" />
-                          </Button>
+                        <Link
+                          to={`/students/${student.id}`}
+                          aria-label={`${t("studentsPage.tooltipProfile")} ${student.name}`}
+                          className={cn(
+                            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                            "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <Eye className="size-4" aria-hidden="true" />
                         </Link>
                       </SimpleTooltip>
                       <SimpleTooltip content={t("studentsPage.tooltipEdit")}>
@@ -198,7 +199,6 @@ export function StudentTable({
             )}
           </TableBody>
         </Table>
-      </div>
     </Card>
   );
 }

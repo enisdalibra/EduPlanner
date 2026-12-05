@@ -54,10 +54,29 @@ export function createScheduleDraft(schedule?: Schedule, now = new Date()): Sche
   };
 }
 
+export function getReminderLabel(
+  minutes: number | undefined,
+  t: (key: string) => string,
+): string {
+  switch (minutes) {
+    case 0:
+      return t('scheduling.reminderOff');
+    case 5:
+      return t('scheduling.reminder5Min');
+    case 15:
+      return t('scheduling.reminder15Min');
+    case 30:
+      return t('scheduling.reminder30Min');
+    default:
+      return t('scheduling.reminder1Hour');
+  }
+}
+
 export function useScheduleEditor(classId: string, language: 'id' | 'en') {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<Schedule>();
   const [draft, setDraft] = useState<ScheduleDraft>(() => createScheduleDraft());
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -119,18 +138,16 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
 
   const confirmDelete = async () => {
     if (!deleteTargetId) return;
+    setIsDeleting(true);
     try {
       await deleteSchedule(deleteTargetId);
       toast.success(t('scheduling.successDelete'));
       setDeleteTargetId(null);
     } catch {
       toast.error(t('scheduling.errorSave'));
+    } finally {
+      setIsDeleting(false);
     }
-  };
-
-  const remove = async (id: string) => {
-    await deleteSchedule(id);
-    toast.success(t('scheduling.successDelete'));
   };
 
   const getDayName = (day: number) => {
@@ -144,6 +161,7 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
     isOpen,
     setIsOpen,
     isSaving,
+    isDeleting,
     editingSchedule,
     draft,
     setField,
@@ -154,7 +172,6 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
     requestDelete,
     cancelDelete,
     confirmDelete,
-    remove,
     getDayName,
   };
 }

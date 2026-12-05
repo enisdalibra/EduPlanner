@@ -79,6 +79,10 @@ export function SubjectsView() {
   const [isManageDialogOpen, setIsManageDialogOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
+  const [isAssigning, setIsAssigning] = useState(false);
+  const [removingStudentId, setRemovingStudentId] = useState<string | null>(
+    null,
+  );
 
   // Delete confirmation state
   const [subjectToDelete, setSubjectToDelete] = useState<Subject | null>(null);
@@ -136,6 +140,7 @@ export function SubjectsView() {
   const handleAssignClass = async () => {
     if (!selectedSubject || !selectedClassId || !students) return;
 
+    setIsAssigning(true);
     try {
       const updatedAssigned = await assignClassToSubject(
         selectedSubject.id,
@@ -153,11 +158,14 @@ export function SubjectsView() {
     } catch (e) {
       console.error(e);
       toast.error(t("subjectsPage.errorAssign"));
+    } finally {
+      setIsAssigning(false);
     }
   };
 
   const handleRemoveStudent = async (studentId: string) => {
     if (!selectedSubject) return;
+    setRemovingStudentId(studentId);
     try {
       const updatedAssigned = await removeStudentFromSubject(
         selectedSubject.id,
@@ -171,6 +179,8 @@ export function SubjectsView() {
     } catch (e) {
       console.error(e);
       toast.error(t("subjectsPage.errorRemoveStudent"));
+    } finally {
+      setRemovingStudentId(null);
     }
   };
 
@@ -431,7 +441,9 @@ export function SubjectsView() {
           <div className="flex-1 space-y-6 overflow-y-auto bg-muted/30 p-6">
             {/* Assign Class Section */}
             <div className="space-y-2.5">
-              <Label>{t("subjectsPage.assignClass")}</Label>
+              <Label htmlFor="assign-subject-class">
+                {t("subjectsPage.assignClass")}
+              </Label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Select
                   value={selectedClassId}
@@ -439,7 +451,10 @@ export function SubjectsView() {
                     if (value) setSelectedClassId(value);
                   }}
                 >
-                  <SelectTrigger className="w-full bg-background">
+                  <SelectTrigger
+                    id="assign-subject-class"
+                    className="w-full bg-background"
+                  >
                     <SelectValue placeholder={t("subjectsPage.selectClass")}>
                       {(value) =>
                         classes?.find((cls) => cls.id === value)?.name ??
@@ -457,7 +472,7 @@ export function SubjectsView() {
                 </Select>
                 <Button
                   onClick={handleAssignClass}
-                  disabled={!selectedClassId}
+                  disabled={!selectedClassId || isAssigning}
                   className="shrink-0"
                 >
                   <Plus className="size-4" aria-hidden="true" />
@@ -538,6 +553,7 @@ export function SubjectsView() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
+                              disabled={removingStudentId === studentId}
                               aria-label={t("subjectsPage.removeStudentAria", {
                                 name: student.name,
                               })}

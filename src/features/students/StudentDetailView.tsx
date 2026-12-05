@@ -77,6 +77,7 @@ export function StudentDetailView() {
   const [newNote, setNewNote] = useState("");
   const [isSavingNote, setIsSavingNote] = useState(false);
   const [noteToDeleteId, setNoteToDeleteId] = useState<string | null>(null);
+  const [isDeletingNote, setIsDeletingNote] = useState(false);
 
   if (!id || student === undefined) {
     return (
@@ -148,8 +149,13 @@ export function StudentDetailView() {
 
   const confirmDeleteNote = async () => {
     if (!noteToDeleteId) return;
-    await deleteStudentNote(noteToDeleteId);
-    setNoteToDeleteId(null);
+    setIsDeletingNote(true);
+    try {
+      await deleteStudentNote(noteToDeleteId);
+      setNoteToDeleteId(null);
+    } finally {
+      setIsDeletingNote(false);
+    }
   };
 
   const sortedNotes = notes
@@ -365,7 +371,7 @@ export function StudentDetailView() {
                         <p className="text-sm whitespace-pre-wrap text-foreground">
                           {note.content}
                         </p>
-                        <p className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
+                        <p className="mt-2 text-xs text-muted-foreground tabular-nums">
                           {format(note.createdAt, "d MMM yyyy, HH:mm", {
                             locale: currentLocale,
                           })}
@@ -408,6 +414,7 @@ export function StudentDetailView() {
             <AlertDialogAction
               variant="destructive"
               onClick={confirmDeleteNote}
+              disabled={isDeletingNote}
             >
               {t("common.delete")}
             </AlertDialogAction>

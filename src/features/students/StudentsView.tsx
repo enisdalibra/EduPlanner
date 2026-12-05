@@ -275,14 +275,16 @@ export function StudentsView() {
                 </DialogHeader>
                 <div className="space-y-4 py-2">
                   <div className="space-y-1.5">
-                    <Label>{t("studentsPage.importStep1")}</Label>
+                    <Label htmlFor="import-class">
+                      {t("studentsPage.importStep1")}
+                    </Label>
                     <Select
                       value={importClassId}
                       onValueChange={(value) => {
                         if (value) setImportClassId(value);
                       }}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="import-class" className="w-full">
                         <SelectValue
                           placeholder={t("studentsPage.classPlaceholder")}
                         >
@@ -319,7 +321,9 @@ export function StudentsView() {
                   </div>
 
                   <div className="space-y-1.5 border-t border-border pt-3">
-                    <Label>{t("studentsPage.duplicatePolicyLabel")}</Label>
+                    <Label htmlFor="duplicate-policy">
+                      {t("studentsPage.duplicatePolicyLabel")}
+                    </Label>
                     <Select
                       value={duplicateNisPolicy}
                       onValueChange={(value) => {
@@ -328,7 +332,7 @@ export function StudentsView() {
                         }
                       }}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="duplicate-policy" className="w-full">
                         <SelectValue>
                           {(value) =>
                             duplicatePolicyLabels[
@@ -352,8 +356,11 @@ export function StudentsView() {
                   </div>
 
                   <div className="space-y-1.5 border-t border-border pt-3">
-                    <Label>{t("studentsPage.importStep3")}</Label>
+                    <Label htmlFor="import-excel-file">
+                      {t("studentsPage.importStep3")}
+                    </Label>
                     <Input
+                      id="import-excel-file"
                       type="file"
                       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                       disabled={!importClassId}
@@ -417,14 +424,16 @@ export function StudentsView() {
                 </DialogHeader>
                 <div className="space-y-4 py-2">
                   <div className="space-y-1.5">
-                    <Label>{t("studentsPage.classLabel")}</Label>
+                    <Label htmlFor="add-student-class">
+                      {t("studentsPage.classLabel")}
+                    </Label>
                     <Select
                       value={newStudent.classId}
                       onValueChange={(val) => {
                         if (val) setNewStudent({ ...newStudent, classId: val });
                       }}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger id="add-student-class" className="w-full">
                         <SelectValue
                           placeholder={t("studentsPage.classPlaceholder")}
                         >
@@ -572,7 +581,9 @@ export function StudentsView() {
           {studentToEdit && (
             <div className="space-y-4 py-2">
               <div className="space-y-1.5">
-                <Label>{t("studentsPage.classLabel")}</Label>
+                <Label htmlFor="edit-student-class">
+                  {t("studentsPage.classLabel")}
+                </Label>
                 <Select
                   value={studentToEdit.classId}
                   onValueChange={(val) => {
@@ -580,7 +591,7 @@ export function StudentsView() {
                       setStudentToEdit({ ...studentToEdit, classId: val });
                   }}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="edit-student-class" className="w-full">
                     <SelectValue
                       placeholder={t("studentsPage.classPlaceholder")}
                     >

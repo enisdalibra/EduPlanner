@@ -256,7 +256,7 @@ describe("ENI-183 Academic Core Redesigned Views", () => {
     it("renders StudentTable keyboard-accessible action buttons", () => {
       const onEdit = vi.fn();
       const onDelete = vi.fn();
-      render(
+      const { container } = render(
         <MemoryRouter>
           <StudentTable
             students={[
@@ -283,6 +283,16 @@ describe("ENI-183 Academic Core Redesigned Views", () => {
           />
         </MemoryRouter>,
       );
+
+      // Single scroll container and no nested <button> inside <a>
+      const scrollContainer = container.querySelector('[data-slot="table-container"]');
+      expect(scrollContainer).toHaveAttribute("tabindex", "0");
+      expect(container.querySelector("a button")).toBeNull();
+      expect(
+        screen.getByRole("link", {
+          name: "studentsPage.tooltipProfile Siswa Contoh 01",
+        }),
+      ).toHaveAttribute("href", "/students/student-1");
 
       fireEvent.click(
         screen.getByRole("button", {

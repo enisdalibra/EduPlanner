@@ -22,7 +22,7 @@ import {
 import { TimePicker } from '@/components/ui/time-picker';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { ScheduleEditor } from '../hooks/useScheduleEditor';
+import { getReminderLabel, type ScheduleEditor } from '../hooks/useScheduleEditor';
 
 interface ScheduleEditorDialogProps {
   editor: ScheduleEditor;
@@ -32,14 +32,6 @@ interface ScheduleEditorDialogProps {
 export function ScheduleEditorDialog({ editor, subjects }: ScheduleEditorDialogProps) {
   const { t } = useTranslation();
   const { draft } = editor;
-
-  const reminderLabels: Record<number, string> = {
-    0: t('scheduling.reminderOff'),
-    5: t('scheduling.reminder5Min'),
-    15: t('scheduling.reminder15Min'),
-    30: t('scheduling.reminder30Min'),
-    60: t('scheduling.reminder1Hour'),
-  };
 
   const recurrenceLabels: Record<string, string> = {
     daily: t('scheduling.recurrenceDaily'),
@@ -225,7 +217,7 @@ export function ScheduleEditorDialog({ editor, subjects }: ScheduleEditorDialogP
               }}
             >
               <SelectTrigger id="schedReminder" className="w-full">
-                <SelectValue>{(value) => reminderLabels[Number(value)] ?? ''}</SelectValue>
+                <SelectValue>{(value) => getReminderLabel(Number(value), t)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="0">{t('scheduling.reminderOff')}</SelectItem>

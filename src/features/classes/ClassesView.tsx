@@ -39,7 +39,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -505,11 +505,12 @@ export function ClassesView() {
                 </CardContent>
                 <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Link to={`/classes/${cls.id}`}>
-                      <Button size="sm" variant="outline">
-                        <FolderOpen className="size-3.5" aria-hidden="true" />
-                        {t('dashboard.openClass')}
-                      </Button>
+                    <Link
+                      to={`/classes/${cls.id}`}
+                      className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                    >
+                      <FolderOpen className="size-3.5" aria-hidden="true" />
+                      {t('dashboard.openClass')}
                     </Link>
                     {!cls.archivedAt ? (
                       <Button
@@ -646,7 +647,7 @@ export function ClassesView() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>{t('classesPage.targetPeriodLabel')}</Label>
+              <Label htmlFor="promote-target-period">{t('classesPage.targetPeriodLabel')}</Label>
               <Select
                 value={targetPeriodId}
                 onValueChange={(value) => {
@@ -656,7 +657,7 @@ export function ClassesView() {
                   }
                 }}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="promote-target-period" className="w-full">
                   <SelectValue placeholder={t('classesPage.selectPeriod')}>
                     {(value) =>
                       periods?.find((item) => item.id === value)?.name ??

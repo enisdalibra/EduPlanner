@@ -38,7 +38,7 @@ import { JournalsSection } from "@/features/notes/components/JournalsSection";
 import { EvaluationsSection } from "@/features/notes/components/EvaluationsSection";
 import { AttendanceSection } from "@/features/attendance/components/AttendanceSection";
 import { ScheduleEditorDialog } from "./components/ScheduleEditorDialog";
-import { useScheduleEditor } from "./hooks/useScheduleEditor";
+import { getReminderLabel, useScheduleEditor } from "./hooks/useScheduleEditor";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -52,7 +52,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -215,6 +215,7 @@ export function ClassDetailView() {
     id: string;
     name: string;
   } | null>(null);
+  const [isRemovingStudent, setIsRemovingStudent] = useState(false);
 
   if (cls === undefined) {
     return (
@@ -298,9 +299,14 @@ export function ClassDetailView() {
 
   const confirmRemoveStudent = async () => {
     if (!studentToRemove) return;
-    await endEnrollment(id!, studentToRemove.id);
-    toast.success(t("classDetail.removedAlert"));
-    setStudentToRemove(null);
+    setIsRemovingStudent(true);
+    try {
+      await endEnrollment(id!, studentToRemove.id);
+      toast.success(t("classDetail.removedAlert"));
+      setStudentToRemove(null);
+    } finally {
+      setIsRemovingStudent(false);
+    }
   };
 
   const totalMinutes =
@@ -493,7 +499,7 @@ export function ClassDetailView() {
                 )}
                 {students?.map((student, index) => (
                   <TableRow key={student.id}>
-                    <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="text-center text-xs text-muted-foreground tabular-nums">
                       {index + 1}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -505,14 +511,15 @@ export function ClassDetailView() {
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <SimpleTooltip content={t("classDetail.tooltipProfile")}>
-                          <Link to={`/students/${student.id}`}>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={t("classDetail.tooltipProfile")}
-                            >
-                              <Eye className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                            </Button>
+                          <Link
+                            to={`/students/${student.id}`}
+                            aria-label={t("classDetail.tooltipProfile")}
+                            className={buttonVariants({
+                              variant: "ghost",
+                              size: "icon-xs",
+                            })}
+                          >
+                            <Eye className="size-3.5 text-muted-foreground" aria-hidden="true" />
                           </Link>
                         </SimpleTooltip>
                         {!cls.archivedAt && (
@@ -627,7 +634,7 @@ export function ClassDetailView() {
                           </span>
                           {subjName && <Badge variant="secondary">{subjName}</Badge>}
                         </div>
-                        <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
                           <Clock className="size-3.5" aria-hidden="true" />
                           {format(session.startTime, "HH:mm")} -{" "}
                           {format(session.endTime, "HH:mm")}
@@ -895,7 +902,7 @@ export function ClassDetailView() {
                             </div>
                           </CardHeader>
                           <CardContent className="space-y-2 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-2 font-mono font-medium text-foreground tabular-nums">
+                            <div className="flex items-center gap-2 font-medium text-foreground tabular-nums">
                               <Clock className="size-3.5 text-primary" aria-hidden="true" />
                               {schedule.startTime} - {schedule.endTime}
                             </div>
@@ -922,15 +929,7 @@ export function ClassDetailView() {
                               <Bell className="size-3.5" aria-hidden="true" />
                               <span>
                                 {t("scheduling.reminderLabel")}:{" "}
-                                {schedule.notificationEarlyMinutes === 0
-                                  ? t("scheduling.reminderOff")
-                                  : schedule.notificationEarlyMinutes === 5
-                                    ? t("scheduling.reminder5Min")
-                                    : schedule.notificationEarlyMinutes === 15
-                                      ? t("scheduling.reminder15Min")
-                                      : schedule.notificationEarlyMinutes === 30
-                                        ? t("scheduling.reminder30Min")
-                                        : t("scheduling.reminder1Hour")}
+                                {getReminderLabel(schedule.notificationEarlyMinutes, t)}
                               </span>
                             </div>
                           </CardContent>
@@ -990,7 +989,11 @@ export function ClassDetailView() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmRemoveStudent}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={confirmRemoveStudent}
+              disabled={isRemovingStudent}
+            >
               {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -1009,7 +1012,11 @@ export function ClassDetailView() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={scheduleEditor.confirmDelete}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={scheduleEditor.confirmDelete}
+              disabled={scheduleEditor.isDeleting}
+            >
               {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
