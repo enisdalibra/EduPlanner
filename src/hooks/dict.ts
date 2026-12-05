@@ -580,7 +580,10 @@ export const dict = {
       classNotFound: "Kelas tidak ditemukan",
       subjectNotFound: "Mata pelajaran tidak ditemukan",
       removeTagLabel: "Hapus tag {{tag}}",
-      loadError: "Gagal memuat data kalender. Coba muat ulang halaman."
+      loadError: "Gagal memuat data kalender. Coba muat ulang halaman.",
+      deleteConfirm: "Apakah Anda yakin ingin menghapus tugas ini secara permanen?",
+      errorDelete: "Gagal menghapus tugas",
+      errorToggle: "Gagal memperbarui status tugas"
     },
     studentsPage: {
       title: "Data Master Siswa",
@@ -1592,7 +1595,10 @@ export const dict = {
       classNotFound: "Class not found",
       subjectNotFound: "Subject not found",
       removeTagLabel: "Remove tag {{tag}}",
-      loadError: "Failed to load calendar data. Please try reloading the page."
+      loadError: "Failed to load calendar data. Please try reloading the page.",
+      deleteConfirm: "Are you sure you want to permanently delete this task?",
+      errorDelete: "Failed to delete task",
+      errorToggle: "Failed to update task status"
     },
     studentsPage: {
       title: "Students Master Data",

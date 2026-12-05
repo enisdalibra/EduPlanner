@@ -6,6 +6,26 @@ import { id as localeId } from 'date-fns/locale';
 import { db, type TeachingSession } from '@/db/database';
 import { getScheduleOccurrences } from '@/lib/scheduleUtils';
 
+export function useDeferredChartReady(enabled: boolean): boolean {
+  const [chartReady, setChartReady] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => setChartReady(true), {
+        timeout: 1_200,
+      });
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timeoutId = window.setTimeout(() => setChartReady(true), 250);
+    return () => window.clearTimeout(timeoutId);
+  }, [enabled]);
+
+  return chartReady;
+}
+
 export function calculateTeachingStats(
   sessions: TeachingSession[],
   chartMonths: 6 | 12,

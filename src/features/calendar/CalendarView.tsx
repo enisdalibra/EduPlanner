@@ -12,6 +12,7 @@ import { enUS as localeEn, id as localeId } from "date-fns/locale";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   AlertCircle,
+  AlertTriangle,
   Bell,
   Calendar,
   CalendarX,
@@ -27,6 +28,16 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,6 +78,9 @@ export function CalendarView() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<Task | undefined>(undefined);
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   const { t, language } = useTranslation();
@@ -140,6 +154,30 @@ export function CalendarView() {
     const today = new Date();
     setCurrentMonth(today);
     setDate(today);
+  };
+
+  const handleToggleTask = async (taskId: string) => {
+    setBusyTaskId(taskId);
+    try {
+      await toggleTaskStatus(taskId);
+    } catch {
+      toast.error(t("calendarPage.errorToggle"));
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleConfirmDeleteTask = async () => {
+    if (!taskToDelete) return;
+    setIsDeletingTask(true);
+    try {
+      await deleteTask(taskToDelete.id);
+      setTaskToDelete(null);
+    } catch {
+      toast.error(t("calendarPage.errorDelete"));
+    } finally {
+      setIsDeletingTask(false);
+    }
   };
 
   return (
@@ -267,20 +305,8 @@ export function CalendarView() {
                 return (
                   <div
                     key={idx}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={format(day, "EEEE, d MMMM yyyy", {
-                      locale: currentLocale,
-                    })}
-                    onClick={openDayModal}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        openDayModal();
-                      }
-                    }}
                     className={cn(
-                      "relative flex h-14 cursor-pointer flex-col justify-between rounded-lg border p-1.5 select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-[76px] sm:p-2 md:h-[84px]",
+                      "relative flex h-14 flex-col justify-between rounded-lg border p-1.5 select-none transition-colors sm:h-[76px] sm:p-2 md:h-[84px]",
                       isSelected &&
                         "z-10 ring-2 ring-primary ring-offset-2 ring-offset-background",
                       !isCurrentMonth
@@ -297,8 +323,17 @@ export function CalendarView() {
                               ),
                     )}
                   >
+                    <button
+                      type="button"
+                      aria-label={format(day, "EEEE, d MMMM yyyy", {
+                        locale: currentLocale,
+                      })}
+                      onClick={openDayModal}
+                      className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+
                     {/* Date Number and Today indicator */}
-                    <div className="flex w-full items-start justify-between">
+                    <div className="pointer-events-none flex w-full items-start justify-between">
                       <span
                         className={cn(
                           "text-xs font-semibold tracking-tight tabular-nums sm:text-sm",
@@ -325,7 +360,7 @@ export function CalendarView() {
 
                     {/* Class Schedules Chips */}
                     {dayClasses.length > 0 && (
-                      <div className="mt-0.5 flex w-full flex-col gap-0.5 overflow-hidden">
+                      <div className="relative z-10 mt-0.5 flex w-full flex-col gap-0.5 overflow-hidden">
                         {dayClasses.slice(0, 2).map(({ schedule, cls }) => (
                           <button
                             key={schedule.id}
@@ -490,9 +525,8 @@ export function CalendarView() {
                   return (
                     <li
                       key={task.id}
-                      onClick={() => openEditTaskDialog(task)}
                       className={cn(
-                        "flex cursor-pointer items-start justify-between gap-2 rounded-lg border p-3.5 transition-colors",
+                        "flex items-start justify-between gap-2 rounded-lg border p-3.5 transition-colors",
                         task.status === "completed"
                           ? "border-border/60 bg-muted/30 opacity-65"
                           : "border-border bg-card hover:border-foreground/25 hover:bg-muted/30",
@@ -508,16 +542,14 @@ export function CalendarView() {
                         >
                           <button
                             type="button"
+                            disabled={busyTaskId === task.id}
                             aria-label={
                               task.status === "completed"
                                 ? t("calendarPage.tooltipMarkUndone")
                                 : t("calendarPage.tooltipMarkDone")
                             }
-                            className="mt-0.5 mr-3 shrink-0 cursor-pointer text-muted-foreground transition-colors hover:text-primary"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void toggleTaskStatus(task.id);
-                            }}
+                            className="mt-0.5 mr-3 shrink-0 cursor-pointer text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
+                            onClick={() => void handleToggleTask(task.id)}
                           >
                             {task.status === "completed" ? (
                               <CheckCircle2
@@ -530,7 +562,11 @@ export function CalendarView() {
                           </button>
                         </SimpleTooltip>
 
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditTaskDialog(task)}
+                          className="min-w-0 flex-1 cursor-pointer space-y-1.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={cn(
@@ -582,7 +618,7 @@ export function CalendarView() {
                               ))}
                             </div>
                           )}
-                        </div>
+                        </button>
                       </div>
 
                       <SimpleTooltip content={t("calendarPage.tooltipDelete")}>
@@ -590,11 +626,9 @@ export function CalendarView() {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          disabled={busyTaskId === task.id}
                           aria-label={t("calendarPage.tooltipDelete")}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void deleteTask(task.id);
-                          }}
+                          onClick={() => setTaskToDelete(task)}
                           className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
@@ -635,6 +669,37 @@ export function CalendarView() {
         defaultDate={date}
         taskToEdit={taskToEdit}
       />
+
+      <AlertDialog
+        open={taskToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setTaskToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              {t("calendarPage.tooltipDelete")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("calendarPage.deleteConfirm")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingTask}>
+              {t("calendarPage.btnCancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeletingTask}
+              onClick={handleConfirmDeleteTask}
+            >
+              {t("calendarPage.btnRemove")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -39,7 +39,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
-import { useDashboardStats } from "./hooks/useDashboardStats";
+import {
+  useDashboardStats,
+  useDeferredChartReady,
+} from "./hooks/useDashboardStats";
 
 const TeachingStatsChart = lazy(() =>
   import("./components/TeachingStatsChart").then(({ TeachingStatsChart }) => ({
@@ -51,25 +54,11 @@ export function DashboardView() {
   const { t, language } = useTranslation();
   const [isExporting, setIsExporting] = useState(false);
   const [chartMonths, setChartMonths] = useState<6 | 12>(6);
-  const [chartReady, setChartReady] = useState(false);
   const { stats, teachingStats, storageUsage, loadError } = useDashboardStats(
     chartMonths,
     language,
   );
-
-  useEffect(() => {
-    if (!stats) return;
-
-    if (typeof window.requestIdleCallback === "function") {
-      const idleId = window.requestIdleCallback(() => setChartReady(true), {
-        timeout: 1_200,
-      });
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timeoutId = window.setTimeout(() => setChartReady(true), 250);
-    return () => window.clearTimeout(timeoutId);
-  }, [stats]);
+  const chartReady = useDeferredChartReady(Boolean(stats));
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -341,9 +330,9 @@ export function DashboardView() {
                             </Badge>
                           </div>
 
-                          <h4 className="truncate text-sm font-semibold text-foreground">
+                          <p className="truncate text-sm font-semibold text-foreground">
                             {cls.name}
-                          </h4>
+                          </p>
                           <p className="truncate text-xs text-muted-foreground">
                             {subject?.name || t("classDetail.noSubject")}
                           </p>
@@ -526,7 +515,11 @@ export function DashboardView() {
 
             {/* Area Chart Container */}
             <div className="min-h-[220px] flex-1">
-              {chartReady ? (
+              {loadError ? (
+                <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+                  {t("common.empty")}
+                </div>
+              ) : chartReady ? (
                 <Suspense fallback={<Skeleton className="h-[220px] w-full rounded-lg" />}>
                   <TeachingStatsChart
                     data={teachingStats.chartData}

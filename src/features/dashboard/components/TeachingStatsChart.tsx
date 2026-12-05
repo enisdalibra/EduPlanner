@@ -72,10 +72,18 @@ export function TeachingStatsChart({
           cursor={false}
           content={
             <ChartTooltipContent
-              indicator="line"
-              formatter={(value) => (
+              indicator="dot"
+              formatter={(value, _name, item) => (
                 <div className="flex flex-1 items-center justify-between gap-4 leading-none">
-                  <span className="text-muted-foreground">{titleLabel}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="size-2 shrink-0 rounded-[2px]"
+                      style={{
+                        backgroundColor: item.color || "var(--color-hours)",
+                      }}
+                    />
+                    <span className="text-muted-foreground">{titleLabel}</span>
+                  </div>
                   <span className="font-mono font-medium text-foreground tabular-nums">
                     {value} {hoursLabel}
                   </span>

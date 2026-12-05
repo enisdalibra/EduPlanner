@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import type React from "react";
 import { Link } from "react-router";
 import { format, parseISO } from "date-fns";
@@ -78,7 +78,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TimePicker } from "@/components/ui/time-picker";
 import { db, type TeachingSession } from "@/db/database";
 import { getClasses } from "@/features/classes/api";
-import { calculateTeachingStats } from "@/features/dashboard/hooks/useDashboardStats";
+import {
+  calculateTeachingStats,
+  useDeferredChartReady,
+} from "@/features/dashboard/hooks/useDashboardStats";
 import { useTranslation } from "@/hooks/useTranslation";
 import { getSubjectsForClass } from "@/lib/subjectRelations";
 import { deleteTeachingSession, recordTeachingSession } from "./api";
@@ -126,21 +129,7 @@ export function TeachingLogsView() {
 
   // Chart state
   const [chartMonths, setChartMonths] = useState<6 | 12>(6);
-  const [chartReady, setChartReady] = useState(false);
-
-  useEffect(() => {
-    if (!teachingSessions) return;
-
-    if (typeof window.requestIdleCallback === "function") {
-      const idleId = window.requestIdleCallback(() => setChartReady(true), {
-        timeout: 1_200,
-      });
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timeoutId = window.setTimeout(() => setChartReady(true), 250);
-    return () => window.clearTimeout(timeoutId);
-  }, [teachingSessions]);
+  const chartReady = useDeferredChartReady(Boolean(teachingSessions));
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -590,7 +579,11 @@ export function TeachingLogsView() {
         </CardHeader>
 
         <CardContent className="min-h-[220px] pt-0">
-          {chartReady ? (
+          {loadError ? (
+            <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+              {t("common.empty")}
+            </div>
+          ) : chartReady ? (
             <Suspense
               fallback={<Skeleton className="h-[220px] w-full rounded-lg" />}
             >
@@ -622,6 +615,7 @@ export function TeachingLogsView() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={t("teachingLogs.filterSearchPlaceholder")}
                 placeholder={t("teachingLogs.filterSearchPlaceholder")}
                 className="pl-9"
               />
@@ -633,7 +627,10 @@ export function TeachingLogsView() {
                 value={selectedClassFilter}
                 onValueChange={setSelectedClassFilter}
               >
-                <SelectTrigger className="min-w-[150px]">
+                <SelectTrigger
+                  className="min-w-[150px]"
+                  aria-label={t("teachingLogs.filterAllClasses")}
+                >
                   <SelectValue placeholder={t("teachingLogs.filterAllClasses")}>
                     {(value) =>
                       value === "all"
@@ -660,7 +657,10 @@ export function TeachingLogsView() {
                 value={selectedSubjectFilter}
                 onValueChange={setSelectedSubjectFilter}
               >
-                <SelectTrigger className="min-w-[160px]">
+                <SelectTrigger
+                  className="min-w-[160px]"
+                  aria-label={t("teachingLogs.filterAllSubjects")}
+                >
                   <SelectValue
                     placeholder={t("teachingLogs.filterAllSubjects")}
                   >
@@ -717,16 +717,16 @@ export function TeachingLogsView() {
               <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
                 <History className="size-6" aria-hidden="true" />
               </div>
-              <h4 className="mb-1 text-base font-semibold text-foreground">
+              <h2 className="mb-1 text-base font-semibold text-foreground">
                 {hasActiveFilters
                   ? t("teachingLogs.noLogsFiltered")
                   : t("teachingLogs.noLogsTitle")}
-              </h4>
-              <p className="mb-4 max-w-md text-xs text-muted-foreground leading-relaxed">
-                {hasActiveFilters
-                  ? t("teachingLogs.noLogsFiltered")
-                  : t("teachingLogs.noLogsDesc")}
-              </p>
+              </h2>
+              {!hasActiveFilters && (
+                <p className="mb-4 max-w-md text-xs text-muted-foreground leading-relaxed">
+                  {t("teachingLogs.noLogsDesc")}
+                </p>
+              )}
               {hasActiveFilters ? (
                 <Button
                   type="button"
@@ -1150,18 +1150,26 @@ export function TeachingLogsView() {
           </AlertDialogHeader>
 
           {sessionToDelete && (
-            <div className="space-y-1 rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs text-muted-foreground tabular-nums">
+            <div className="space-y-1 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
               <div>
-                {t("teachingLogs.tableHeaderDate")}: {sessionToDelete.date}
+                {t("teachingLogs.tableHeaderDate")}:{" "}
+                <span className="font-mono text-foreground tabular-nums">
+                  {sessionToDelete.date}
+                </span>
               </div>
               <div>
                 {t("teachingLogs.tableHeaderClass")}:{" "}
-                {classesById.get(sessionToDelete.classId)?.name || "-"}
+                <span className="font-medium text-foreground">
+                  {classesById.get(sessionToDelete.classId)?.name ||
+                    t("teachingLogs.unassigned")}
+                </span>
               </div>
               <div>
                 {t("teachingLogs.tableHeaderDuration")}:{" "}
-                {sessionToDelete.durationMinutes}{" "}
-                {t("teachingLogs.minutesUnit")}
+                <span className="font-mono text-foreground tabular-nums">
+                  {sessionToDelete.durationMinutes}{" "}
+                  {t("teachingLogs.minutesUnit")}
+                </span>
               </div>
             </div>
           )}
