@@ -31,8 +31,8 @@ Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas bers
 | `ENI-180` | Rebuild Core UI Primitives (base-vega) & Shared PageHeader | Done | `ENI-179` |
 | `ENI-181` | App Shell Overhaul: Shadcn Sidebar (inset), Dynamic Breadcrumb Header, & Global Widgets | Done | `ENI-180` |
 | `ENI-182` | Redesign Dashboard, Calendar, & Teaching Logs (ChartContainer & Neutral KPI) | Done | `ENI-181` |
-| `ENI-183` | Redesign Academic Core: Classes, Subjects, & Students | Todo *(next)* | `ENI-181` |
-| `ENI-184` | Redesign Assessment Flows: Attendance & Gradebook | Todo | `ENI-181` |
+| `ENI-183` | Redesign Academic Core: Classes, Subjects, & Students | Done | `ENI-181` |
+| `ENI-184` | Redesign Assessment Flows: Attendance & Gradebook | Todo *(next)* | `ENI-181` |
 | `ENI-185` | Redesign Notes Hubs, Profile, Settings, & About | Todo | `ENI-181` |
 | `ENI-186` | Redesign Full-Screen Views, Hybrid Document Editor, & Mermaid Surfaces | Todo | `ENI-180`, `ENI-185` |
 | `ENI-187` | Retire Material Symbols, Purge Legacy CSS Debt, & Rewrite design.md | Todo | `ENI-182`, `ENI-183`, `ENI-184`, `ENI-185`, `ENI-186` |
