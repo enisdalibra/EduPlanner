@@ -1,17 +1,18 @@
-import { Suspense, lazy, useState, useEffect } from 'react';
-import { useTimerStore } from '@/store/timerStore';
-import { db } from '@/db/database';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { getClasses } from '@/features/classes/api';
-import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SimpleTooltip } from '@/components/ui/simple-tooltip';
-import { toast } from 'sonner';
-import { useTranslation } from '@/hooks/useTranslation';
-import { Icon } from "@/components/ui/icon";
-import { completeTeachingTimer } from '@/features/teaching/timer';
+import { Suspense, lazy, useEffect, useState } from "react";
+import { ChevronDown, Square, Timer } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { toast } from "sonner";
 
-const LazyTimeTrackerPopoverBody = lazy(() => import('./TimeTrackerPopoverBody'));
+import { useTimerStore } from "@/store/timerStore";
+import { db } from "@/db/database";
+import { getClasses } from "@/features/classes/api";
+import { completeTeachingTimer } from "@/features/teaching/timer";
+import { useTranslation } from "@/hooks/useTranslation";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SimpleTooltip } from "@/components/ui/simple-tooltip";
+
+const LazyTimeTrackerPopoverBody = lazy(() => import("./TimeTrackerPopoverBody"));
 
 export function TimeTrackerWidget() {
   const { activeTimer, startTimer, stopTimer, clearTimer } = useTimerStore();
@@ -22,20 +23,19 @@ export function TimeTrackerWidget() {
   const { t } = useTranslation();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedClass, setSelectedClass] = useState<string>('');
-  const [selectedSubject, setSelectedSubject] = useState<string>('none');
+  const [selectedClass, setSelectedClass] = useState<string>("");
+  const [selectedSubject, setSelectedSubject] = useState<string>("none");
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
     if (selectedClass && !classes.some((cls) => cls.id === selectedClass)) {
-      setSelectedClass('');
+      setSelectedClass("");
     }
   }, [classes, selectedClass]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (activeTimer) {
-      // Update every second
       interval = setInterval(() => {
         setElapsed(Math.floor((Date.now() - activeTimer.startTime) / 1000));
       }, 1000);
@@ -43,36 +43,38 @@ export function TimeTrackerWidget() {
     } else {
       setElapsed(0);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [activeTimer]);
 
   const handleStart = () => {
     if (!selectedClass || !classes.some((cls) => cls.id === selectedClass)) {
-      toast.error(t('timeTracker.errorNoClass'));
+      toast.error(t("timeTracker.errorNoClass"));
       return;
     }
     startTimer(selectedClass, selectedSubject);
     setIsOpen(false);
-    toast.success(t('timeTracker.successStart'));
+    toast.success(t("timeTracker.successStart"));
   };
 
   const handleStop = async () => {
     if (!activeTimer) return;
-    
+
     try {
       const durationMinutes = await completeTeachingTimer(activeTimer);
       clearTimer();
-      toast.success(t('timeTracker.successSave', { minutes: durationMinutes }));
+      toast.success(t("timeTracker.successSave", { minutes: durationMinutes }));
     } catch (e) {
-      console.error('Failed to record teaching time', e);
-      toast.error(t('timeTracker.errorSave'), {
-        description: t('timeTracker.errorSaveHint'),
+      console.error("Failed to record teaching time", e);
+      toast.error(t("timeTracker.errorSave"), {
+        description: t("timeTracker.errorSaveHint"),
         duration: 10_000,
         action: {
-          label: t('timeTracker.cancelTimer'),
+          label: t("timeTracker.cancelTimer"),
           onClick: () => {
             stopTimer();
-            toast.info(t('timeTracker.timerCancelled'));
+            toast.info(t("timeTracker.timerCancelled"));
           },
         },
       });
@@ -83,26 +85,29 @@ export function TimeTrackerWidget() {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
     const s = seconds % 60;
-    if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    if (h > 0) {
+      return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    }
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
   if (activeTimer) {
     return (
-      <div className="flex items-center bg-rose-50 border border-rose-200 rounded-md shadow-sm h-9">
-        <div className="flex items-center px-3 text-rose-600 font-mono text-sm font-semibold gap-2 border-r border-rose-200">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-          {formatElapsed(elapsed)}
+      <div className="flex h-8 items-center overflow-hidden rounded-lg border border-destructive/30 bg-destructive/10 text-destructive">
+        <div className="flex items-center gap-2 border-r border-destructive/20 px-2.5 font-mono text-xs font-semibold tabular-nums">
+          <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />
+          <span>{formatElapsed(elapsed)}</span>
         </div>
-        <SimpleTooltip content={t('timeTracker.tooltipStop')}>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={handleStop} 
-            className="h-full px-3 text-rose-700 hover:text-rose-800 hover:bg-rose-100 rounded-l-none"
+        <SimpleTooltip content={t("timeTracker.tooltipStop")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleStop}
+            className="h-full rounded-none px-2.5 text-destructive hover:bg-destructive/15 hover:text-destructive"
           >
-            <Icon name="square" className="w-4 h-4 mr-1.5 fill-current" />
-            {t('timeTracker.btnStop')}
+            <Square className="size-3.5 fill-current" aria-hidden="true" />
+            <span>{t("timeTracker.btnStop")}</span>
           </Button>
         </SimpleTooltip>
       </div>
@@ -111,14 +116,22 @@ export function TimeTrackerWidget() {
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="h-9 gap-2 shadow-sm" />}>
-        <Icon name="timer" className="w-4 h-4 text-slate-500" />
-        <span className="text-sm font-medium">{t('timeTracker.btnStart')}</span>
-        <Icon name="expand_more" className="w-3 h-3 text-slate-400" />
+      <PopoverTrigger
+        render={<Button type="button" variant="outline" size="sm" className="gap-1.5" />}
+      >
+        <Timer className="size-4 text-muted-foreground" aria-hidden="true" />
+        <span>{t("timeTracker.btnStart")}</span>
+        <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent className="w-80 p-4" align="end">
         {isOpen && (
-          <Suspense fallback={<div className="py-6 text-center text-xs text-slate-400">{t('common.loading')}</div>}>
+          <Suspense
+            fallback={
+              <div className="py-6 text-center text-xs text-muted-foreground">
+                {t("common.loading")}
+              </div>
+            }
+          >
             <LazyTimeTrackerPopoverBody
               classes={classes}
               subjects={subjects}

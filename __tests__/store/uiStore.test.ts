@@ -18,4 +18,10 @@ describe('uiStore notification privacy', () => {
     useUiStore.getState().setShowNotificationDetails(true);
     expect(useUiStore.getState().showNotificationDetails).toBe(true);
   });
+
+  it('persists sidebarCollapsed in uiStore storage', () => {
+    useUiStore.getState().setSidebarCollapsed(true);
+    const stored = JSON.parse(window.localStorage.getItem('eduplanner-ui-store') || '{}');
+    expect(stored.state?.sidebarCollapsed).toBe(true);
+  });
 });

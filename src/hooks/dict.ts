@@ -21,11 +21,36 @@ export const dict = {
       shortcut: "Pintasan",
       expandNav: "Perbesar Navigasi",
       collapseNav: "Sembunyikan Navigasi",
-      openNav: "Buka Navigasi"
+      openNav: "Buka Navigasi",
+      toggleNav: "Alihkan Sidebar",
+      workspaceSubtitle: "Ruang Kerja Guru",
+      groupOverview: "Ringkasan",
+      groupAcademic: "Akademik",
+      groupTeaching: "Pengajaran",
+      themeLabel: "Tema Tampilan",
+      themeLight: "Terang",
+      themeDark: "Gelap",
+      themeSystem: "Sistem",
+      defaultTeacherName: "Guru",
+      defaultTeacherRole: "Pengajar",
+      profileMenuLabel: "Menu Profil Pengajar"
     },
     topbar: {
       dashboard: "Dashboard Overview",
-      teachingLogs: "Log Mengajar"
+      teachingLogs: "Log Mengajar",
+      classDetail: "Detail Kelas",
+      studentDetail: "Detail Siswa"
+    },
+    syncIndicator: {
+      disconnected: "Penyedia backup terputus",
+      disabled: "Auto-backup lokal (mock) dinonaktifkan",
+      syncing: "Membuat backup lokal (mock)...",
+      lastSynced: "Backup lokal (mock) terakhir: {{time}}",
+      waiting: "Menunggu backup lokal (mock)...",
+      justNow: "baru saja",
+      minutesAgo: "{{count}} menit lalu",
+      hoursAgo: "sekitar {{count}} jam lalu",
+      daysAgo: "{{count}} hari lalu"
     },
     pwaUpdate: {
       title: "Pembaruan EduPlanner tersedia",
@@ -980,11 +1005,36 @@ export const dict = {
       shortcut: "Shortcut",
       expandNav: "Expand Navigation",
       collapseNav: "Collapse Navigation",
-      openNav: "Open Navigation"
+      openNav: "Open Navigation",
+      toggleNav: "Toggle Sidebar",
+      workspaceSubtitle: "Teacher Workspace",
+      groupOverview: "Overview",
+      groupAcademic: "Academic",
+      groupTeaching: "Teaching",
+      themeLabel: "Appearance",
+      themeLight: "Light",
+      themeDark: "Dark",
+      themeSystem: "System",
+      defaultTeacherName: "Teacher",
+      defaultTeacherRole: "Educator",
+      profileMenuLabel: "Teacher profile menu"
     },
     topbar: {
       dashboard: "Dashboard Overview",
-      teachingLogs: "Teaching Logs"
+      teachingLogs: "Teaching Logs",
+      classDetail: "Class Detail",
+      studentDetail: "Student Detail"
+    },
+    syncIndicator: {
+      disconnected: "Backup provider disconnected",
+      disabled: "Local mock auto-backup is disabled",
+      syncing: "Creating local mock backup...",
+      lastSynced: "Last local mock backup: {{time}}",
+      waiting: "Waiting for local mock backup...",
+      justNow: "less than a minute ago",
+      minutesAgo: "{{count}} min ago",
+      hoursAgo: "about {{count}} hr ago",
+      daysAgo: "{{count}} day ago"
     },
     pwaUpdate: {
       title: "An EduPlanner update is available",

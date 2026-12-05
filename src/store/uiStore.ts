@@ -92,6 +92,7 @@ export const useUiStore = create<UiState>()(
     {
       name: 'eduplanner-ui-store',
       partialize: (state) => ({
+        sidebarCollapsed: state.sidebarCollapsed,
         language: state.language,
         showNotificationDetails: state.showNotificationDetails,
         contentZoom: state.contentZoom,

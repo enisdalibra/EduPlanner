@@ -1,50 +1,149 @@
-;
-import { Button } from "../ui/button";
-import { useUiStore } from "@/store/uiStore";
+import { Fragment } from "react";
+import { Link, matchPath, useLocation } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+
 import { db } from "@/db/database";
-import { TimeTrackerWidget } from "@/components/shared/TimeTrackerWidget";
-import { SyncIndicator } from "@/components/shared/SyncIndicator";
-import { SimpleTooltip } from "@/components/ui/simple-tooltip";
 import { useTranslation } from "@/hooks/useTranslation";
-import { Icon } from "@/components/ui/icon";
+import { SyncIndicator } from "@/components/shared/SyncIndicator";
+import { TimeTrackerWidget } from "@/components/shared/TimeTrackerWidget";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+
+interface BreadcrumbSegment {
+  label: string;
+  href?: string;
+  desktopOnly?: boolean;
+}
+
+interface StaticRouteMeta {
+  groupKey?: string;
+  labelKey: string;
+}
+
+const STATIC_ROUTES: Record<string, StaticRouteMeta> = {
+  "/": { labelKey: "sidebar.dashboard" },
+  "/calendar": { groupKey: "sidebar.groupOverview", labelKey: "sidebar.calendar" },
+  "/classes": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.classes" },
+  "/subjects": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.subjects" },
+  "/students": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.students" },
+  "/attendance": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.attendance" },
+  "/grades": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.gradebook" },
+  "/materials": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.materials" },
+  "/journals": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.journals" },
+  "/evaluations": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.evaluations" },
+  "/teaching-logs": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.teachingLogs" },
+  "/profile": { labelKey: "sidebar.profile" },
+  "/settings": { labelKey: "sidebar.settings" },
+  "/about": { labelKey: "sidebar.about" },
+};
 
 export function Topbar() {
-  const { toggleSidebar, sidebarOpen } = useUiStore();
-  const profile = useLiveQuery(() => db.profile.get("default"));
+  const { pathname } = useLocation();
   const { t } = useTranslation();
 
-  return (
-    <header className="h-16 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 md:px-8 flex items-center justify-between sticky top-0 z-40 transition-all duration-200">
-      <div className="flex items-center gap-4">
-        {/* Mobile toggle */}
-        <SimpleTooltip content={t('sidebar.openNav')}>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="md:hidden" 
-            onClick={toggleSidebar}
-            aria-label={t('sidebar.openNav')}
-            aria-expanded={sidebarOpen}
-          >
-            <Icon name="menu" className="size-5" aria-hidden="true" />
-          </Button>
-        </SimpleTooltip>
+  const classMatch = matchPath("/classes/:id", pathname);
+  const studentMatch = matchPath("/students/:id", pathname);
+  const classId = classMatch?.params.id;
+  const studentId = studentMatch?.params.id;
 
-        <h2 className="font-bold text-lg hidden sm:block text-text dark:text-white tracking-tight">{t('topbar.dashboard')}</h2>
+  const classRecord = useLiveQuery(
+    () => (classId ? db.classes.get(classId) : undefined),
+    [classId]
+  );
+  const studentRecord = useLiveQuery(
+    () => (studentId ? db.students.get(studentId) : undefined),
+    [studentId]
+  );
+
+  const segments: BreadcrumbSegment[] = (() => {
+    if (classId) {
+      return [
+        { label: t("sidebar.groupAcademic"), desktopOnly: true },
+        { label: t("sidebar.classes"), href: "/classes" },
+        { label: classRecord?.name || t("topbar.classDetail") },
+      ];
+    }
+
+    if (studentId) {
+      return [
+        { label: t("sidebar.groupAcademic"), desktopOnly: true },
+        { label: t("sidebar.students"), href: "/students" },
+        { label: studentRecord?.name || t("topbar.studentDetail") },
+      ];
+    }
+
+    const staticMeta = STATIC_ROUTES[pathname];
+    if (staticMeta) {
+      const list: BreadcrumbSegment[] = [];
+      if (staticMeta.groupKey) {
+        list.push({ label: t(staticMeta.groupKey), desktopOnly: true });
+      }
+      list.push({ label: t(staticMeta.labelKey) });
+      return list;
+    }
+
+    return [{ label: t("sidebar.dashboard") }];
+  })();
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-xs supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl md:px-6">
+      <div className="flex min-w-0 items-center gap-2">
+        <SidebarTrigger className="-ml-1" aria-label={t("sidebar.toggleNav")} />
+        <Separator orientation="vertical" className="mr-1 data-vertical:h-4" />
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
+            {segments.map((segment, index) => {
+              const isLast = index === segments.length - 1;
+              return (
+                <Fragment key={`${segment.label}-${index}`}>
+                  {index > 0 ? (
+                    <BreadcrumbSeparator
+                      className={
+                        segments[index - 1]?.desktopOnly
+                          ? "hidden md:block"
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  <BreadcrumbItem
+                    className={
+                      segment.desktopOnly
+                        ? "hidden md:inline-flex"
+                        : isLast
+                          ? "min-w-0"
+                          : "shrink-0"
+                    }
+                  >
+                    {isLast ? (
+                      <BreadcrumbPage className="truncate font-medium">
+                        {segment.label}
+                      </BreadcrumbPage>
+                    ) : segment.href ? (
+                      <BreadcrumbLink render={<Link to={segment.href} />}>
+                        {segment.label}
+                      </BreadcrumbLink>
+                    ) : (
+                      <span>{segment.label}</span>
+                    )}
+                  </BreadcrumbItem>
+                </Fragment>
+              );
+            })}
+          </BreadcrumbList>
+        </Breadcrumb>
       </div>
-      <div className="flex items-center gap-4">
+
+      <div className="flex shrink-0 items-center gap-2">
         <SyncIndicator />
         <TimeTrackerWidget />
-        <div className="flex items-center gap-3 pl-4 border-l border-gray-100 dark:border-gray-700">
-          <div className="flex flex-col items-end hidden sm:flex">
-             <span className="text-sm font-bold text-text dark:text-white">{profile?.name || "Guru"}</span>
-             <span className="text-[10px] text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{profile?.role || "Pengajar"}</span>
-          </div>
-          <div className="w-10 h-10 rounded-full bg-gray-50 dark:bg-gray-700 flex items-center justify-center text-gray-400 dark:text-gray-300 border border-gray-200 dark:border-gray-600 shrink-0 shadow-sm overflow-hidden">
-            <Icon name="account_circle" className="size-6 icon-filled" />
-          </div>
-        </div>
       </div>
     </header>
   );
