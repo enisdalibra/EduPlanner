@@ -74,8 +74,8 @@ for (const htmlIcon of [
   }
 }
 
-if (!indexHtml.includes('name="theme-color" content="#1447E6"')) {
-  throw new Error('HTML metadata theme-color must match #1447E6.');
+if (!indexHtml.includes(`name="theme-color" content="${expectedManifest.theme_color}"`)) {
+  throw new Error(`HTML metadata theme-color must match ${expectedManifest.theme_color}.`);
 }
 
 const missing = [
@@ -96,15 +96,13 @@ const subsetFonts = [...generatedAssets].filter((file) =>
 );
 if (subsetFonts.length !== 1) throw new Error('The subset Material Symbols font is not precached.');
 
-const geistFonts = [...generatedAssets].filter((file) =>
-  /geist-latin-wght-normal.*\.woff2$/.test(file)
-);
-if (geistFonts.length < 1) throw new Error('The local Geist variable font is not precached.');
-
-const geistMonoFonts = [...generatedAssets].filter((file) =>
-  /geist-mono-latin-wght-normal.*\.woff2$/.test(file)
-);
-if (geistMonoFonts.length < 1) throw new Error('The local Geist Mono variable font is not precached.');
+for (const [pattern, label] of [
+  [/geist-latin-wght-normal.*\.woff2$/, 'Geist variable'],
+  [/geist-mono-latin-wght-normal.*\.woff2$/, 'Geist Mono variable'],
+]) {
+  const matched = [...generatedAssets].filter((file) => pattern.test(file));
+  if (matched.length < 1) throw new Error(`The local ${label} font is not precached.`);
+}
 
 try {
   await access(path.join(dist, 'registerSW.js'));

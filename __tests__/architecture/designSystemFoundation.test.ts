@@ -55,6 +55,14 @@ describe("Design System Foundation (ADR-0005 / base-vega)", () => {
       resolve(repositoryRoot, "src/main.tsx"),
       "utf8",
     );
+    const indexHtml = readFileSync(
+      resolve(repositoryRoot, "index.html"),
+      "utf8",
+    );
+    const css = readFileSync(
+      resolve(repositoryRoot, "src/index.css"),
+      "utf8",
+    );
     const pkg = JSON.parse(
       readFileSync(resolve(repositoryRoot, "package.json"), "utf8"),
     ) as { dependencies: Record<string, string> };
@@ -62,6 +70,11 @@ describe("Design System Foundation (ADR-0005 / base-vega)", () => {
     expect(mainTsx).toContain("@fontsource-variable/geist");
     expect(mainTsx).toContain("@fontsource-variable/geist-mono");
     expect(mainTsx).not.toContain("@fontsource/inter");
+
+    expect(indexHtml).not.toContain("fonts.googleapis.com");
+    expect(indexHtml).not.toContain("fonts.gstatic.com");
+    expect(css).not.toContain("fonts.googleapis.com");
+    expect(css).not.toContain("fonts.gstatic.com");
 
     expect(pkg.dependencies["@fontsource-variable/geist"]).toBeDefined();
     expect(pkg.dependencies["@fontsource-variable/geist-mono"]).toBeDefined();

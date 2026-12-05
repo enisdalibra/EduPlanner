@@ -261,7 +261,7 @@
   }
 
   .btn-success {
-    @apply bg-success text-gray-800 hover:bg-success-hover hover:shadow-lg hover:shadow-success/40;
+    @apply bg-success text-success-foreground hover:bg-success-hover hover:shadow-lg hover:shadow-success/40;
   }
 
   .btn-ghost {
