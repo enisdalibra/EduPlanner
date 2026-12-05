@@ -57,8 +57,10 @@ export function createScheduleDraft(schedule?: Schedule, now = new Date()): Sche
 export function useScheduleEditor(classId: string, language: 'id' | 'en') {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<Schedule>();
   const [draft, setDraft] = useState<ScheduleDraft>(() => createScheduleDraft());
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const setField = <K extends keyof ScheduleDraft>(field: K, value: ScheduleDraft[K]) => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -94,6 +96,7 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
       endDate: draft.endCriteria === 'date' ? draft.endDate : undefined,
       notificationEarlyMinutes: draft.notificationEarlyMinutes,
     };
+    setIsSaving(true);
     try {
       if (editingSchedule) await updateSchedule(editingSchedule.id, input);
       else await createSchedule(input);
@@ -101,11 +104,31 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
       setIsOpen(false);
     } catch {
       toast.error(t('scheduling.errorSave'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const requestDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const cancelDelete = () => {
+    setDeleteTargetId(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    try {
+      await deleteSchedule(deleteTargetId);
+      toast.success(t('scheduling.successDelete'));
+      setDeleteTargetId(null);
+    } catch {
+      toast.error(t('scheduling.errorSave'));
     }
   };
 
   const remove = async (id: string) => {
-    if (!confirm(t('scheduling.confirmDelete'))) return;
     await deleteSchedule(id);
     toast.success(t('scheduling.successDelete'));
   };
@@ -120,12 +143,17 @@ export function useScheduleEditor(classId: string, language: 'id' | 'en') {
   return {
     isOpen,
     setIsOpen,
+    isSaving,
     editingSchedule,
     draft,
     setField,
     openAdd,
     openEdit,
     save,
+    deleteTargetId,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
     remove,
     getDayName,
   };
