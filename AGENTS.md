@@ -29,8 +29,8 @@ Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas bers
 | --- | --- | --- | --- |
 | `ENI-179` | Design System Foundation: Preset b1Z5baiEa (base-vega), Local Geist Font, & PWA Theme Sync | Done | — |
 | `ENI-180` | Rebuild Core UI Primitives (base-vega) & Shared PageHeader | Done | `ENI-179` |
-| `ENI-181` | App Shell Overhaul: Shadcn Sidebar (inset), Dynamic Breadcrumb Header, & Global Widgets | Todo *(next)* | `ENI-180` |
-| `ENI-182` | Redesign Dashboard, Calendar, & Teaching Logs (ChartContainer & Neutral KPI) | Todo | `ENI-181` |
+| `ENI-181` | App Shell Overhaul: Shadcn Sidebar (inset), Dynamic Breadcrumb Header, & Global Widgets | Done | `ENI-180` |
+| `ENI-182` | Redesign Dashboard, Calendar, & Teaching Logs (ChartContainer & Neutral KPI) | Todo *(next)* | `ENI-181` |
 | `ENI-183` | Redesign Academic Core: Classes, Subjects, & Students | Todo | `ENI-181` |
 | `ENI-184` | Redesign Assessment Flows: Attendance & Gradebook | Todo | `ENI-181` |
 | `ENI-185` | Redesign Notes Hubs, Profile, Settings, & About | Todo | `ENI-181` |
