@@ -48,8 +48,11 @@ export const dict = {
       lastSynced: "Backup lokal (mock) terakhir: {{time}}",
       waiting: "Menunggu backup lokal (mock)...",
       justNow: "baru saja",
+      minuteAgo: "1 menit lalu",
       minutesAgo: "{{count}} menit lalu",
+      hourAgo: "sekitar 1 jam lalu",
       hoursAgo: "sekitar {{count}} jam lalu",
+      dayAgo: "1 hari lalu",
       daysAgo: "{{count}} hari lalu"
     },
     pwaUpdate: {
@@ -1032,9 +1035,12 @@ export const dict = {
       lastSynced: "Last local mock backup: {{time}}",
       waiting: "Waiting for local mock backup...",
       justNow: "less than a minute ago",
-      minutesAgo: "{{count}} min ago",
-      hoursAgo: "about {{count}} hr ago",
-      daysAgo: "{{count}} day ago"
+      minuteAgo: "1 minute ago",
+      minutesAgo: "{{count}} minutes ago",
+      hourAgo: "about 1 hour ago",
+      hoursAgo: "about {{count}} hours ago",
+      dayAgo: "1 day ago",
+      daysAgo: "{{count}} days ago"
     },
     pwaUpdate: {
       title: "An EduPlanner update is available",

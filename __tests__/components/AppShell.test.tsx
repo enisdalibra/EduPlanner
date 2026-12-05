@@ -85,14 +85,14 @@ describe("AppShell (AppLayout, Sidebar, Topbar)", () => {
     });
     mocks.getProfile.mockReturnValue({
       id: "default",
-      name: "Budi Santoso, M.Pd.",
-      role: "Guru Matematika",
+      name: "Guru Contoh 01",
+      role: "Pengajar Demo",
     });
     mocks.getClass.mockImplementation((id: string) =>
-      id === "cls-1" ? { id: "cls-1", name: "X IPA 1" } : undefined
+      id === "cls-1" ? { id: "cls-1", name: "Kelas Demo A" } : undefined
     );
     mocks.getStudent.mockImplementation((id: string) =>
-      id === "stu-1" ? { id: "stu-1", name: "Siti Aminah" } : undefined
+      id === "stu-1" ? { id: "stu-1", name: "Siswa Contoh 01" } : undefined
     );
   });
 
@@ -157,10 +157,11 @@ describe("AppShell (AppLayout, Sidebar, Topbar)", () => {
     ["/", ["Dashboard"]],
     ["/calendar", ["Ringkasan", "Kalender"]],
     ["/classes", ["Akademik", "Kelas"]],
-    ["/classes/cls-1", ["Akademik", "Kelas", "X IPA 1"]],
+    ["/classes/", ["Akademik", "Kelas"]],
+    ["/classes/cls-1", ["Akademik", "Kelas", "Kelas Demo A"]],
     ["/subjects", ["Akademik", "Mata Pelajaran"]],
     ["/students", ["Akademik", "Siswa"]],
-    ["/students/stu-1", ["Akademik", "Siswa", "Siti Aminah"]],
+    ["/students/stu-1", ["Akademik", "Siswa", "Siswa Contoh 01"]],
     ["/attendance", ["Akademik", "Absensi"]],
     ["/grades", ["Akademik", "Buku Nilai"]],
     ["/materials", ["Pengajaran", "Materi Ajar"]],

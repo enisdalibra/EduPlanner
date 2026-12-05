@@ -13,69 +13,75 @@ function formatRelativeBackupTime(
   const diffSeconds = Math.max(0, Math.round((Date.now() - ms) / 1000));
   if (diffSeconds < 45) return t("syncIndicator.justNow");
   const diffMinutes = Math.round(diffSeconds / 60);
-  if (diffMinutes < 60) return t("syncIndicator.minutesAgo", { count: diffMinutes });
+  if (diffMinutes < 60) {
+    return diffMinutes === 1
+      ? t("syncIndicator.minuteAgo")
+      : t("syncIndicator.minutesAgo", { count: diffMinutes });
+  }
   const diffHours = Math.round(diffMinutes / 60);
-  if (diffHours < 24) return t("syncIndicator.hoursAgo", { count: diffHours });
+  if (diffHours < 24) {
+    return diffHours === 1
+      ? t("syncIndicator.hourAgo")
+      : t("syncIndicator.hoursAgo", { count: diffHours });
+  }
   const diffDays = Math.round(diffHours / 24);
-  return t("syncIndicator.daysAgo", { count: diffDays });
+  return diffDays === 1
+    ? t("syncIndicator.dayAgo")
+    : t("syncIndicator.daysAgo", { count: diffDays });
 }
 
 export function SyncIndicator() {
   const { autoSyncEnabled, isSyncing, lastSynced, provider } = useSyncStore();
   const { t } = useTranslation();
 
-  if (provider === "disconnected") {
-    const label = t("syncIndicator.disconnected");
-    return (
-      <SimpleTooltip content={label}>
-        <div
-          aria-label={label}
-          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <CloudOff className="size-4" aria-hidden="true" />
-        </div>
-      </SimpleTooltip>
-    );
-  }
+  const status = (() => {
+    if (provider === "disconnected") {
+      return {
+        label: t("syncIndicator.disconnected"),
+        className:
+          "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+        icon: <CloudOff className="size-4" aria-hidden="true" />,
+      };
+    }
 
-  if (!autoSyncEnabled) {
-    const label = t("syncIndicator.disabled");
-    return (
-      <SimpleTooltip content={label}>
-        <div
-          aria-label={label}
-          className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <FlaskConical className="size-4" aria-hidden="true" />
-        </div>
-      </SimpleTooltip>
-    );
-  }
+    if (!autoSyncEnabled) {
+      return {
+        label: t("syncIndicator.disabled"),
+        className:
+          "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+        icon: <FlaskConical className="size-4" aria-hidden="true" />,
+      };
+    }
 
-  const label = isSyncing
-    ? t("syncIndicator.syncing")
-    : lastSynced
-      ? t("syncIndicator.lastSynced", {
-          time: formatRelativeBackupTime(lastSynced, t),
-        })
-      : t("syncIndicator.waiting");
+    if (isSyncing) {
+      return {
+        label: t("syncIndicator.syncing"),
+        className: "bg-primary/10 text-primary",
+        icon: <Loader2 className="size-4 animate-spin" aria-hidden="true" />,
+      };
+    }
+
+    return {
+      label: lastSynced
+        ? t("syncIndicator.lastSynced", {
+            time: formatRelativeBackupTime(lastSynced, t),
+          })
+        : t("syncIndicator.waiting"),
+      className: "text-success hover:bg-accent",
+      icon: <FlaskConical className="size-4" aria-hidden="true" />,
+    };
+  })();
 
   return (
-    <SimpleTooltip content={label}>
+    <SimpleTooltip content={status.label}>
       <div
-        aria-label={label}
+        aria-label={status.label}
         className={cn(
           "inline-flex size-8 items-center justify-center rounded-md transition-colors",
-          isSyncing
-            ? "bg-primary/10 text-primary"
-            : "text-success hover:bg-accent"
+          status.className
         )}
       >
-        {isSyncing ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <FlaskConical className="size-4" aria-hidden="true" />
-        )}
+        {status.icon}
       </div>
     </SimpleTooltip>
   );

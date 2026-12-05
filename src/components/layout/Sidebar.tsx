@@ -1,26 +1,12 @@
-import type { ComponentType } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  BookOpen,
-  CalendarDays,
   ChevronsUpDown,
-  ClipboardCheck,
-  ClipboardList,
-  FileSpreadsheet,
   GraduationCap,
-  History,
-  Info,
-  LayoutDashboard,
-  Library,
   Monitor,
   Moon,
-  NotebookPen,
-  Presentation,
-  Settings,
   Sun,
   User,
-  Users,
 } from "lucide-react";
 
 import { db } from "@/db/database";
@@ -57,51 +43,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
-
-interface NavItem {
-  icon: ComponentType<{ className?: string }>;
-  labelKey: string;
-  href: string;
-}
-
-interface NavGroup {
-  labelKey: string;
-  items: NavItem[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    labelKey: "sidebar.groupOverview",
-    items: [
-      { icon: LayoutDashboard, labelKey: "sidebar.dashboard", href: "/" },
-      { icon: CalendarDays, labelKey: "sidebar.calendar", href: "/calendar" },
-    ],
-  },
-  {
-    labelKey: "sidebar.groupAcademic",
-    items: [
-      { icon: Presentation, labelKey: "sidebar.classes", href: "/classes" },
-      { icon: Library, labelKey: "sidebar.subjects", href: "/subjects" },
-      { icon: Users, labelKey: "sidebar.students", href: "/students" },
-      { icon: ClipboardCheck, labelKey: "sidebar.attendance", href: "/attendance" },
-      { icon: FileSpreadsheet, labelKey: "sidebar.gradebook", href: "/grades" },
-    ],
-  },
-  {
-    labelKey: "sidebar.groupTeaching",
-    items: [
-      { icon: BookOpen, labelKey: "sidebar.materials", href: "/materials" },
-      { icon: NotebookPen, labelKey: "sidebar.journals", href: "/journals" },
-      { icon: ClipboardList, labelKey: "sidebar.evaluations", href: "/evaluations" },
-      { icon: History, labelKey: "sidebar.teachingLogs", href: "/teaching-logs" },
-    ],
-  },
-];
-
-const FOOTER_NAV_ITEMS: NavItem[] = [
-  { icon: Settings, labelKey: "sidebar.settings", href: "/settings" },
-  { icon: Info, labelKey: "sidebar.about", href: "/about" },
-];
+import { FOOTER_NAV_ITEMS, NAV_GROUPS, type NavItem } from "./navigation";
 
 function warmRoute(pathname: string) {
   void preloadRoute(pathname).catch(() => {
@@ -121,6 +63,53 @@ function getInitials(name: string): string {
   if (parts.length === 0) return "G";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+interface TeacherIdentityProps {
+  name: string;
+  role: string;
+  avatar?: string;
+  variant: "sidebar" | "menu";
+}
+
+function TeacherIdentity({ name, role, avatar, variant }: TeacherIdentityProps) {
+  const isSidebar = variant === "sidebar";
+  return (
+    <>
+      <Avatar className="size-8 rounded-lg">
+        {avatar ? <AvatarImage src={avatar} alt={name} /> : null}
+        <AvatarFallback
+          className={
+            isSidebar
+              ? "rounded-lg bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground"
+              : "rounded-lg bg-muted text-xs font-semibold"
+          }
+        >
+          {getInitials(name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span
+          className={
+            isSidebar
+              ? "truncate font-semibold"
+              : "truncate font-semibold text-foreground"
+          }
+        >
+          {name}
+        </span>
+        <span
+          className={
+            isSidebar
+              ? "truncate text-xs text-sidebar-foreground/70"
+              : "truncate text-xs text-muted-foreground"
+          }
+        >
+          {role}
+        </span>
+      </div>
+    </>
+  );
 }
 
 export function Sidebar() {
@@ -250,20 +239,12 @@ export function Sidebar() {
                   />
                 }
               >
-                <Avatar className="size-8 rounded-lg">
-                  {profile?.avatar ? (
-                    <AvatarImage src={profile.avatar} alt={profileName} />
-                  ) : null}
-                  <AvatarFallback className="rounded-lg bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
-                    {getInitials(profileName)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{profileName}</span>
-                  <span className="truncate text-xs text-sidebar-foreground/70">
-                    {profileRole}
-                  </span>
-                </div>
+                <TeacherIdentity
+                  name={profileName}
+                  role={profileRole}
+                  avatar={profile?.avatar}
+                  variant="sidebar"
+                />
                 <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -275,22 +256,12 @@ export function Sidebar() {
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="p-2 font-normal">
                     <div className="flex items-center gap-2 text-left text-sm">
-                      <Avatar className="size-8 rounded-lg">
-                        {profile?.avatar ? (
-                          <AvatarImage src={profile.avatar} alt={profileName} />
-                        ) : null}
-                        <AvatarFallback className="rounded-lg bg-muted text-xs font-semibold">
-                          {getInitials(profileName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="grid flex-1 text-left text-sm leading-tight">
-                        <span className="truncate font-semibold text-foreground">
-                          {profileName}
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {profileRole}
-                        </span>
-                      </div>
+                      <TeacherIdentity
+                        name={profileName}
+                        role={profileRole}
+                        avatar={profile?.avatar}
+                        variant="menu"
+                      />
                     </div>
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>

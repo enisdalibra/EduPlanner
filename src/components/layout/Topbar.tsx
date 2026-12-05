@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { STATIC_ROUTE_META } from "./navigation";
 
 interface BreadcrumbSegment {
   label: string;
@@ -23,34 +24,17 @@ interface BreadcrumbSegment {
   desktopOnly?: boolean;
 }
 
-interface StaticRouteMeta {
-  groupKey?: string;
-  labelKey: string;
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
 }
-
-const STATIC_ROUTES: Record<string, StaticRouteMeta> = {
-  "/": { labelKey: "sidebar.dashboard" },
-  "/calendar": { groupKey: "sidebar.groupOverview", labelKey: "sidebar.calendar" },
-  "/classes": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.classes" },
-  "/subjects": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.subjects" },
-  "/students": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.students" },
-  "/attendance": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.attendance" },
-  "/grades": { groupKey: "sidebar.groupAcademic", labelKey: "sidebar.gradebook" },
-  "/materials": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.materials" },
-  "/journals": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.journals" },
-  "/evaluations": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.evaluations" },
-  "/teaching-logs": { groupKey: "sidebar.groupTeaching", labelKey: "sidebar.teachingLogs" },
-  "/profile": { labelKey: "sidebar.profile" },
-  "/settings": { labelKey: "sidebar.settings" },
-  "/about": { labelKey: "sidebar.about" },
-};
 
 export function Topbar() {
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  const normalizedPath = normalizePathname(pathname);
 
-  const classMatch = matchPath("/classes/:id", pathname);
-  const studentMatch = matchPath("/students/:id", pathname);
+  const classMatch = matchPath("/classes/:id", normalizedPath);
+  const studentMatch = matchPath("/students/:id", normalizedPath);
   const classId = classMatch?.params.id;
   const studentId = studentMatch?.params.id;
 
@@ -80,7 +64,7 @@ export function Topbar() {
       ];
     }
 
-    const staticMeta = STATIC_ROUTES[pathname];
+    const staticMeta = STATIC_ROUTE_META[normalizedPath];
     if (staticMeta) {
       const list: BreadcrumbSegment[] = [];
       if (staticMeta.groupKey) {
@@ -97,7 +81,10 @@ export function Topbar() {
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-xs supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl md:px-6">
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger className="-ml-1" aria-label={t("sidebar.toggleNav")} />
-        <Separator orientation="vertical" className="mr-1 data-vertical:h-4" />
+        <Separator
+          orientation="vertical"
+          className="mr-1 data-vertical:h-4 data-vertical:self-center"
+        />
         <Breadcrumb className="min-w-0">
           <BreadcrumbList className="flex-nowrap">
             {segments.map((segment, index) => {

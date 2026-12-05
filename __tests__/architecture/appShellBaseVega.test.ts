@@ -6,6 +6,7 @@ const ENI_181_SHELL_FILES = [
   "src/components/layout/AppLayout.tsx",
   "src/components/layout/Sidebar.tsx",
   "src/components/layout/Topbar.tsx",
+  "src/components/layout/navigation.ts",
   "src/components/shared/SyncIndicator.tsx",
   "src/components/shared/TimeTrackerWidget.tsx",
   "src/components/shared/TimeTrackerPopoverBody.tsx",
