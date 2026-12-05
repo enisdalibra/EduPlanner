@@ -1,27 +1,62 @@
-import { useState, useMemo, lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import type React from "react";
 import { Link } from "react-router";
-import { useLiveQuery } from "dexie-react-hooks";
 import { format, parseISO } from "date-fns";
-import { id as localeId, enUS as localeEn } from "date-fns/locale";
+import { enUS as localeEn, id as localeId } from "date-fns/locale";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  AlertCircle,
+  AlertTriangle,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  CalendarDays,
+  Clock,
+  Clock3,
+  FileText,
+  Gauge,
+  History,
+  Plus,
+  Search,
+  Timer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { db, type TeachingSession } from "@/db/database";
-import { getSubjectsForClass } from "@/lib/subjectRelations";
-import { getClasses } from "@/features/classes/api";
-import { recordTeachingSession, deleteTeachingSession } from "./api";
-import { calculateTeachingStats } from "@/features/dashboard/hooks/useDashboardStats";
-import { useTranslation } from "@/hooks/useTranslation";
-import { Icon } from "@/components/ui/icon";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -29,27 +64,65 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TimePicker } from "@/components/ui/time-picker";
+import { db, type TeachingSession } from "@/db/database";
+import { getClasses } from "@/features/classes/api";
+import { calculateTeachingStats } from "@/features/dashboard/hooks/useDashboardStats";
+import { useTranslation } from "@/hooks/useTranslation";
+import { getSubjectsForClass } from "@/lib/subjectRelations";
+import { deleteTeachingSession, recordTeachingSession } from "./api";
 
 const TeachingStatsChart = lazy(() =>
   import("@/features/dashboard/components/TeachingStatsChart").then(
-    ({ TeachingStatsChart }) => ({ default: TeachingStatsChart })
-  )
+    ({ TeachingStatsChart }) => ({ default: TeachingStatsChart }),
+  ),
 );
 
 export function TeachingLogsView() {
   const { t, language } = useTranslation();
   const currentLocale = language === "id" ? localeId : localeEn;
 
+  const [loadError, setLoadError] = useState(false);
+
   // Live queries
-  const teachingSessions = useLiveQuery(
-    () => db.teachingSessions.reverse().sortBy("startTime"),
-    []
+  const logsData = useLiveQuery(async () => {
+    try {
+      const [teachingSessions, classes, subjects, notes, enrollments] =
+        await Promise.all([
+          db.teachingSessions.reverse().sortBy("startTime"),
+          getClasses(),
+          db.subjects.toArray(),
+          db.notes.toArray(),
+          db.classEnrollments.toArray(),
+        ]);
+      setLoadError(false);
+      return { teachingSessions, classes, subjects, notes, enrollments };
+    } catch {
+      setLoadError(true);
+      return null;
+    }
+  }, []);
+
+  const isLoading = logsData === undefined && !loadError;
+  const teachingSessions = logsData?.teachingSessions;
+  const classes = useMemo(() => logsData?.classes ?? [], [logsData?.classes]);
+  const subjects = useMemo(() => logsData?.subjects ?? [], [logsData?.subjects]);
+  const notes = useMemo(() => logsData?.notes ?? [], [logsData?.notes]);
+  const enrollments = useMemo(
+    () => logsData?.enrollments ?? [],
+    [logsData?.enrollments],
   );
-  const classes = useLiveQuery(() => getClasses(), []) || [];
-  const subjects = useLiveQuery(() => db.subjects.toArray(), []) || [];
-  const notes = useLiveQuery(() => db.notes.toArray(), []) || [];
-  const enrollments = useLiveQuery(() => db.classEnrollments.toArray(), []) || [];
 
   // Chart state
   const [chartMonths, setChartMonths] = useState<6 | 12>(6);
@@ -80,12 +153,15 @@ export function TeachingLogsView() {
   const [formClassId, setFormClassId] = useState("");
   const [formSubjectId, setFormSubjectId] = useState("none");
   const [formNoteId, setFormNoteId] = useState("none");
-  const [formDate, setFormDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [formDate, setFormDate] = useState(() =>
+    format(new Date(), "yyyy-MM-dd"),
+  );
   const [formStartTime, setFormStartTime] = useState("08:00");
   const [formEndTime, setFormEndTime] = useState("09:30");
 
-  // Delete Confirmation Dialog
-  const [sessionToDelete, setSessionToDelete] = useState<TeachingSession | null>(null);
+  // Delete Confirmation AlertDialog
+  const [sessionToDelete, setSessionToDelete] =
+    useState<TeachingSession | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Teaching Statistics
@@ -97,9 +173,9 @@ export function TeachingLogsView() {
   }, [teachingSessions, chartMonths, language]);
 
   // Additional calculated metrics
-  const { totalMinutes, avgDurationMinutes, thisMonthCount } = useMemo(() => {
+  const { avgDurationMinutes, thisMonthCount } = useMemo(() => {
     if (!teachingSessions || teachingSessions.length === 0) {
-      return { totalMinutes: 0, avgDurationMinutes: 0, thisMonthCount: 0 };
+      return { avgDurationMinutes: 0, thisMonthCount: 0 };
     }
 
     const currentMonthKey = format(new Date(), "yyyy-MM");
@@ -115,7 +191,6 @@ export function TeachingLogsView() {
 
     const avg = Math.round(sumMinutes / teachingSessions.length);
     return {
-      totalMinutes: sumMinutes,
       avgDurationMinutes: avg,
       thisMonthCount: thisMonth,
     };
@@ -124,15 +199,15 @@ export function TeachingLogsView() {
   // Lookup Maps
   const classesById = useMemo(
     () => new Map(classes.map((cls) => [cls.id, cls])),
-    [classes]
+    [classes],
   );
   const subjectsById = useMemo(
     () => new Map(subjects.map((s) => [s.id, s])),
-    [subjects]
+    [subjects],
   );
   const notesById = useMemo(
     () => new Map(notes.map((n) => [n.id, n])),
-    [notes]
+    [notes],
   );
 
   // Available subjects for the selected class in manual dialog
@@ -170,7 +245,6 @@ export function TeachingLogsView() {
     return diff > 0 ? diff : 0;
   }, [formStartTime, formEndTime]);
 
-  // Reset form subject/note when class changes
   const handleFormClassChange = (classId: string) => {
     setFormClassId(classId);
     setFormSubjectId("none");
@@ -209,13 +283,13 @@ export function TeachingLogsView() {
         startH,
         startM,
         0,
-        0
+        0,
       );
       const endTimestamp = new Date(sessionDateObj).setHours(
         endH,
         endM,
         0,
-        0
+        0,
       );
 
       await recordTeachingSession({
@@ -230,8 +304,7 @@ export function TeachingLogsView() {
 
       toast.success(t("teachingLogs.successCreate"));
       setIsAddOpen(false);
-    } catch (err) {
-      console.error("Failed to record manual session", err);
+    } catch {
       toast.error(t("teachingLogs.errorCreate"));
     } finally {
       setIsSubmitting(false);
@@ -245,8 +318,7 @@ export function TeachingLogsView() {
       await deleteTeachingSession(sessionToDelete.id);
       toast.success(t("teachingLogs.successDelete"));
       setSessionToDelete(null);
-    } catch (err) {
-      console.error("Failed to delete teaching session", err);
+    } catch {
       toast.error(t("teachingLogs.errorDelete"));
     } finally {
       setIsDeleting(false);
@@ -258,7 +330,6 @@ export function TeachingLogsView() {
     if (!teachingSessions) return [];
 
     return teachingSessions.filter((session) => {
-      // Class filter
       if (
         selectedClassFilter !== "all" &&
         session.classId !== selectedClassFilter
@@ -266,7 +337,6 @@ export function TeachingLogsView() {
         return false;
       }
 
-      // Subject filter
       if (selectedSubjectFilter !== "all") {
         if (
           selectedSubjectFilter === "general" &&
@@ -282,10 +352,10 @@ export function TeachingLogsView() {
         }
       }
 
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
-        const clsName = classesById.get(session.classId)?.name?.toLowerCase() || "";
+        const clsName =
+          classesById.get(session.classId)?.name?.toLowerCase() || "";
         const subjName = session.subjectId
           ? subjectsById.get(session.subjectId)?.name?.toLowerCase() || ""
           : "";
@@ -326,7 +396,6 @@ export function TeachingLogsView() {
     setSelectedSubjectFilter("all");
   };
 
-  // Helper formatting for session dates
   const formatSessionDate = (session: TeachingSession) => {
     try {
       if (session.startTime && Number.isFinite(session.startTime)) {
@@ -342,7 +411,6 @@ export function TeachingLogsView() {
     }
   };
 
-  // Helper formatting for session time range
   const formatSessionTimeRange = (session: TeachingSession) => {
     try {
       if (
@@ -353,7 +421,7 @@ export function TeachingLogsView() {
       ) {
         return `${format(new Date(session.startTime), "HH:mm")} - ${format(
           new Date(session.endTime),
-          "HH:mm"
+          "HH:mm",
         )}`;
       }
       return "-";
@@ -363,170 +431,168 @@ export function TeachingLogsView() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full mx-auto w-full max-w-5xl view-enter pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-black text-text dark:text-white tracking-tight flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-              <Icon name="history" className="w-5 h-5" />
-            </div>
-            {t("teachingLogs.title")}
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
-            {t("teachingLogs.desc")}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <Button
-            onClick={openAddDialog}
-            className="btn btn-primary btn-sm flex items-center gap-1.5 shadow-md cursor-pointer"
-          >
-            <Icon name="add" className="w-4 h-4" />
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 pb-12 view-enter">
+      <PageHeader
+        title={t("teachingLogs.title")}
+        description={t("teachingLogs.desc")}
+        actions={
+          <Button onClick={openAddDialog} size="sm">
+            <Plus className="size-4" aria-hidden="true" />
             {t("teachingLogs.addManualBtn")}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Row 1: Teaching Statistics Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {/* Metric 1: Total Teaching Hours */}
-        <div className="bg-gradient-to-br from-primary to-primary-hover shadow-primary-glow rounded-3xl p-5 text-white flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-white/70 uppercase tracking-wider">
-                {t("teachingLogs.totalHours")}
-              </h4>
-              <div className="text-3xl font-black mt-1">
-                {teachingStats.totalHours}{" "}
-                <span className="text-sm font-bold text-white/80">
-                  {t("teachingLogs.hoursUnit")}
-                </span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-white shrink-0">
-              <Icon name="schedule" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-white/80 font-medium">
-            {t("teachingLogs.totalHoursDesc")}
-          </div>
-        </div>
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{t("common.error")}</AlertTitle>
+          <AlertDescription>{t("teachingLogs.loadError")}</AlertDescription>
+        </Alert>
+      )}
 
-        {/* Metric 2: Total Recorded Sessions */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                {t("teachingLogs.totalSessions")}
-              </h4>
-              <div className="text-3xl font-black mt-1 text-text dark:text-white">
-                {teachingStats.totalSessions}
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/30 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-              <Icon name="history_edu" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-gray-500 font-medium">
-            {t("teachingLogs.totalSessionsDesc")}
-          </div>
-        </div>
+      {/* Row 1: Neutral KPI Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <Card key={idx} size="sm" className="min-h-[120px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="size-4 rounded-sm" />
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-3 w-32" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            {/* Metric 1: Total Teaching Hours */}
+            <Card size="sm" className="min-h-[120px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("teachingLogs.totalHours")}
+                </CardTitle>
+                <Clock
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {teachingStats.totalHours}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {t("teachingLogs.hoursUnit")}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("teachingLogs.totalHoursDesc")}
+                </p>
+              </CardContent>
+            </Card>
 
-        {/* Metric 3: Average Session Duration */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                {t("teachingLogs.avgDuration")}
-              </h4>
-              <div className="text-3xl font-black mt-1 text-text dark:text-white">
-                {avgDurationMinutes}{" "}
-                <span className="text-sm font-bold text-gray-500">
-                  {t("teachingLogs.minutesUnit")}
-                </span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Icon name="timelapse" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-gray-500 font-medium">
-            {t("teachingLogs.avgDurationDesc")}
-          </div>
-        </div>
+            {/* Metric 2: Total Recorded Sessions */}
+            <Card size="sm" className="min-h-[120px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("teachingLogs.totalSessions")}
+                </CardTitle>
+                <BookOpen
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {teachingStats.totalSessions}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("teachingLogs.totalSessionsDesc")}
+                </p>
+              </CardContent>
+            </Card>
 
-        {/* Metric 4: Sessions This Month */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                {t("teachingLogs.thisMonthSessions")}
-              </h4>
-              <div className="text-3xl font-black mt-1 text-text dark:text-white">
-                {thisMonthCount}
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-violet-50 dark:bg-violet-950/30 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
-              <Icon name="calendar_month" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-gray-500 font-medium">
-            {t("teachingLogs.thisMonthSessionsDesc")}
-          </div>
-        </div>
+            {/* Metric 3: Average Session Duration */}
+            <Card size="sm" className="min-h-[120px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("teachingLogs.avgDuration")}
+                </CardTitle>
+                <Timer
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {avgDurationMinutes}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {t("teachingLogs.minutesUnit")}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("teachingLogs.avgDurationDesc")}
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Metric 4: Sessions This Month */}
+            <Card size="sm" className="min-h-[120px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("teachingLogs.thisMonthSessions")}
+                </CardTitle>
+                <CalendarDays
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {thisMonthCount}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("teachingLogs.thisMonthSessionsDesc")}
+                </p>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* Row 2: Teaching Hours Analytics Chart */}
-      <div className="panel flex flex-col min-h-[320px] mb-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Icon name="bar_chart" className="w-5 h-5 text-primary" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                {t("teachingLogs.hoursChartTitle")}
-              </h3>
-            </div>
-            <p className="text-[11px] text-gray-500 mt-0.5 font-medium">
-              {t("teachingLogs.hoursChartDesc")}
-            </p>
-          </div>
-
-          {/* Capsule Period Selector */}
-          <div className="flex p-0.5 bg-gray-100 dark:bg-gray-800 rounded-full border border-gray-200/50 dark:border-gray-700/50 shrink-0">
-            <button
-              onClick={() => setChartMonths(6)}
-              className={cn(
-                "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 cursor-pointer",
-                chartMonths === 6
-                  ? "bg-white dark:bg-gray-700 text-primary shadow-sm"
-                  : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
-              )}
+      <Card className="flex flex-col">
+        <CardHeader className="border-b border-border pb-4">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <BarChart3
+              className="size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {t("teachingLogs.hoursChartTitle")}
+          </CardTitle>
+          <CardDescription>{t("teachingLogs.hoursChartDesc")}</CardDescription>
+          <CardAction>
+            <Tabs
+              value={String(chartMonths)}
+              onValueChange={(value) => setChartMonths(value === "12" ? 12 : 6)}
             >
-              {t("teachingLogs.sixMonths")}
-            </button>
-            <button
-              onClick={() => setChartMonths(12)}
-              className={cn(
-                "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 cursor-pointer",
-                chartMonths === 12
-                  ? "bg-white dark:bg-gray-700 text-primary shadow-sm"
-                  : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
-              )}
-            >
-              {t("teachingLogs.twelveMonths")}
-            </button>
-          </div>
-        </div>
+              <TabsList>
+                <TabsTrigger value="6" className="text-xs">
+                  {t("teachingLogs.sixMonths")}
+                </TabsTrigger>
+                <TabsTrigger value="12" className="text-xs">
+                  {t("teachingLogs.twelveMonths")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </CardAction>
+        </CardHeader>
 
-        {/* Chart View */}
-        <div className="flex-1 min-h-[220px]">
+        <CardContent className="min-h-[220px] pt-0">
           {chartReady ? (
             <Suspense
-              fallback={
-                <div className="h-full min-h-[220px] rounded-2xl bg-gray-100/70 dark:bg-gray-800/50 animate-pulse" />
-              }
+              fallback={<Skeleton className="h-[220px] w-full rounded-lg" />}
             >
               <TeachingStatsChart
                 data={teachingStats.chartData}
@@ -536,353 +602,364 @@ export function TeachingLogsView() {
               />
             </Suspense>
           ) : (
-            <div
-              className="h-full min-h-[220px] rounded-2xl bg-gray-100/70 dark:bg-gray-800/50 animate-pulse"
+            <Skeleton
+              className="h-[220px] w-full rounded-lg"
               aria-hidden="true"
             />
           )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Row 3: Detailed Teaching Logs Table & Filters */}
-      <div className="panel flex flex-col space-y-4">
-        {/* Filter & Search Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pb-2 border-b border-gray-100 dark:border-gray-700/50">
-          <div className="relative flex-1">
-            <Icon
-              name="search"
-              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-            />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t("teachingLogs.filterSearchPlaceholder")}
-              className="pl-9 h-9 text-xs"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Class Filter */}
-            <Select
-              value={selectedClassFilter}
-              onValueChange={setSelectedClassFilter}
-            >
-              <SelectTrigger className="h-9 text-xs min-w-[140px]">
-                <SelectValue placeholder={t("teachingLogs.filterAllClasses")}>
-                  {(value) =>
-                    value === "all"
-                      ? t("teachingLogs.filterAllClasses")
-                      : classesById.get(value)?.name ?? t("teachingLogs.filterAllClasses")
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("teachingLogs.filterAllClasses")}</SelectItem>
-                {classes.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Subject Filter */}
-            <Select
-              value={selectedSubjectFilter}
-              onValueChange={setSelectedSubjectFilter}
-            >
-              <SelectTrigger className="h-9 text-xs min-w-[150px]">
-                <SelectValue placeholder={t("teachingLogs.filterAllSubjects")}>
-                  {(value) =>
-                    value === "all"
-                      ? t("teachingLogs.filterAllSubjects")
-                      : value === "general"
-                      ? t("teachingLogs.generalSubject")
-                      : subjectsById.get(value)?.name ??
-                        t("teachingLogs.filterAllSubjects")
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  {t("teachingLogs.filterAllSubjects")}
-                </SelectItem>
-                <SelectItem value="general">
-                  {t("teachingLogs.generalSubject")}
-                </SelectItem>
-                {subjects.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleResetFilters}
-                className="h-9 text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
-              >
-                <Icon name="close" className="w-3.5 h-3.5 mr-1" />
-                {t("teachingLogs.resetFilter")}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Detailed Logs List / Table */}
-        {filteredSessions.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center text-center text-gray-400">
-            <div className="w-16 h-16 rounded-full bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center text-gray-300 dark:text-gray-600 mb-3">
-              <Icon name="history_toggle_off" className="text-[36px]" />
+      <Card className="flex flex-col">
+        <CardHeader className="border-b border-border pb-4">
+          <div className="flex flex-col items-stretch justify-between gap-3 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("teachingLogs.filterSearchPlaceholder")}
+                className="pl-9"
+              />
             </div>
-            <h4 className="text-base font-bold text-gray-600 dark:text-gray-300 mb-1">
-              {hasActiveFilters
-                ? t("teachingLogs.noLogsFiltered")
-                : t("teachingLogs.noLogsTitle")}
-            </h4>
-            <p className="text-xs text-gray-400 max-w-md mb-4">
-              {hasActiveFilters
-                ? t("teachingLogs.noLogsFiltered")
-                : t("teachingLogs.noLogsDesc")}
-            </p>
-            {hasActiveFilters ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleResetFilters}
-                className="text-xs"
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Class Filter */}
+              <Select
+                value={selectedClassFilter}
+                onValueChange={setSelectedClassFilter}
               >
-                {t("teachingLogs.resetFilter")}
-              </Button>
-            ) : (
-              <Button
-                onClick={openAddDialog}
-                size="sm"
-                className="text-xs gap-1.5"
+                <SelectTrigger className="min-w-[150px]">
+                  <SelectValue placeholder={t("teachingLogs.filterAllClasses")}>
+                    {(value) =>
+                      value === "all"
+                        ? t("teachingLogs.filterAllClasses")
+                        : classesById.get(value)?.name ??
+                          t("teachingLogs.filterAllClasses")
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {t("teachingLogs.filterAllClasses")}
+                  </SelectItem>
+                  {classes.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Subject Filter */}
+              <Select
+                value={selectedSubjectFilter}
+                onValueChange={setSelectedSubjectFilter}
               >
-                <Icon name="add" className="w-4 h-4" />
-                {t("teachingLogs.addManualBtn")}
-              </Button>
-            )}
+                <SelectTrigger className="min-w-[160px]">
+                  <SelectValue
+                    placeholder={t("teachingLogs.filterAllSubjects")}
+                  >
+                    {(value) =>
+                      value === "all"
+                        ? t("teachingLogs.filterAllSubjects")
+                        : value === "general"
+                          ? t("teachingLogs.generalSubject")
+                          : subjectsById.get(value)?.name ??
+                            t("teachingLogs.filterAllSubjects")
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {t("teachingLogs.filterAllSubjects")}
+                  </SelectItem>
+                  <SelectItem value="general">
+                    {t("teachingLogs.generalSubject")}
+                  </SelectItem>
+                  {subjects.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                  {t("teachingLogs.resetFilter")}
+                </Button>
+              )}
+            </div>
           </div>
-        ) : (
-          <>
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-700/60 text-gray-400 font-bold uppercase tracking-wider text-[10px] bg-gray-50/50 dark:bg-gray-800/30">
-                    <th className="py-3 px-4 rounded-l-xl">
-                      {t("teachingLogs.tableHeaderDate")}
-                    </th>
-                    <th className="py-3 px-4">
-                      {t("teachingLogs.tableHeaderTime")}
-                    </th>
-                    <th className="py-3 px-4">
-                      {t("teachingLogs.tableHeaderClass")}
-                    </th>
-                    <th className="py-3 px-4">
-                      {t("teachingLogs.tableHeaderSubject")}
-                    </th>
-                    <th className="py-3 px-4">
-                      {t("teachingLogs.tableHeaderMaterial")}
-                    </th>
-                    <th className="py-3 px-4">
-                      {t("teachingLogs.tableHeaderDuration")}
-                    </th>
-                    <th className="py-3 px-4 text-right rounded-r-xl">
-                      {t("teachingLogs.tableHeaderActions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {filteredSessions.map((session) => {
-                    const cls = classesById.get(session.classId);
-                    const subj = session.subjectId
-                      ? subjectsById.get(session.subjectId)
-                      : undefined;
-                    const note = session.noteId
-                      ? notesById.get(session.noteId)
-                      : undefined;
+        </CardHeader>
 
-                    return (
-                      <tr
-                        key={session.id}
-                        className="hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors group"
-                      >
-                        {/* Tanggal */}
-                        <td className="py-3.5 px-4 font-bold text-text dark:text-white whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <Icon
-                              name="calendar_today"
-                              className="w-3.5 h-3.5 text-primary/70"
-                            />
-                            <span>{formatSessionDate(session)}</span>
-                          </div>
-                        </td>
+        <CardContent className="pt-0">
+          {isLoading ? (
+            <div className="space-y-3 py-2">
+              <Skeleton className="h-10 w-full rounded-md" />
+              <Skeleton className="h-12 w-full rounded-md" />
+              <Skeleton className="h-12 w-full rounded-md" />
+              <Skeleton className="h-12 w-full rounded-md" />
+            </div>
+          ) : filteredSessions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-14 text-center">
+              <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+                <History className="size-6" aria-hidden="true" />
+              </div>
+              <h4 className="mb-1 text-base font-semibold text-foreground">
+                {hasActiveFilters
+                  ? t("teachingLogs.noLogsFiltered")
+                  : t("teachingLogs.noLogsTitle")}
+              </h4>
+              <p className="mb-4 max-w-md text-xs text-muted-foreground leading-relaxed">
+                {hasActiveFilters
+                  ? t("teachingLogs.noLogsFiltered")
+                  : t("teachingLogs.noLogsDesc")}
+              </p>
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  {t("teachingLogs.resetFilter")}
+                </Button>
+              ) : (
+                <Button type="button" onClick={openAddDialog} size="sm">
+                  <Plus className="size-4" aria-hidden="true" />
+                  {t("teachingLogs.addManualBtn")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("teachingLogs.tableHeaderDate")}</TableHead>
+                      <TableHead>{t("teachingLogs.tableHeaderTime")}</TableHead>
+                      <TableHead>
+                        {t("teachingLogs.tableHeaderClass")}
+                      </TableHead>
+                      <TableHead>
+                        {t("teachingLogs.tableHeaderSubject")}
+                      </TableHead>
+                      <TableHead>
+                        {t("teachingLogs.tableHeaderMaterial")}
+                      </TableHead>
+                      <TableHead>
+                        {t("teachingLogs.tableHeaderDuration")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("teachingLogs.tableHeaderActions")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredSessions.map((session) => {
+                      const cls = classesById.get(session.classId);
+                      const subj = session.subjectId
+                        ? subjectsById.get(session.subjectId)
+                        : undefined;
+                      const note = session.noteId
+                        ? notesById.get(session.noteId)
+                        : undefined;
 
-                        {/* Waktu Mulai - Waktu Selesai */}
-                        <td className="py-3.5 px-4 whitespace-nowrap font-mono text-gray-600 dark:text-gray-300">
-                          <div className="flex items-center gap-1.5">
-                            <Icon
-                              name="schedule"
-                              className="w-3.5 h-3.5 text-gray-400"
-                            />
-                            <span>{formatSessionTimeRange(session)}</span>
-                          </div>
-                        </td>
+                      return (
+                        <TableRow key={session.id}>
+                          {/* Date */}
+                          <TableCell className="font-medium tabular-nums">
+                            <div className="flex items-center gap-2">
+                              <Calendar
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <span>{formatSessionDate(session)}</span>
+                            </div>
+                          </TableCell>
 
-                        {/* Kelas */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/10 text-primary border border-primary/20">
-                            {cls?.name || t("teachingLogs.unassigned")}
-                          </span>
-                        </td>
+                          {/* Time Range */}
+                          <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                            <div className="flex items-center gap-1.5">
+                              <Clock3
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <span>{formatSessionTimeRange(session)}</span>
+                            </div>
+                          </TableCell>
 
-                        {/* Mata Pelajaran */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {subj ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/40">
-                              {subj.name}
-                            </span>
-                          ) : (
-                            <span className="text-gray-400 italic">
-                              {t("teachingLogs.generalSubject")}
-                            </span>
-                          )}
-                        </td>
+                          {/* Class */}
+                          <TableCell>
+                            <Badge variant="outline">
+                              {cls?.name || t("teachingLogs.unassigned")}
+                            </Badge>
+                          </TableCell>
 
-                        {/* Materi */}
-                        <td className="py-3.5 px-4 max-w-[200px] truncate">
-                          {note ? (
-                            <Link
-                              to={`/materials/${note.id}/view`}
-                              className="text-primary hover:underline font-medium inline-flex items-center gap-1"
-                            >
-                              <Icon name="description" className="w-3.5 h-3.5 shrink-0" />
-                              <span className="truncate">{note.title}</span>
-                            </Link>
-                          ) : (
-                            <span className="text-gray-400">
-                              {t("teachingLogs.unassigned")}
-                            </span>
-                          )}
-                        </td>
+                          {/* Subject */}
+                          <TableCell>
+                            {subj ? (
+                              <Badge variant="secondary">{subj.name}</Badge>
+                            ) : (
+                              <span className="text-xs italic text-muted-foreground">
+                                {t("teachingLogs.generalSubject")}
+                              </span>
+                            )}
+                          </TableCell>
 
-                        {/* Diajar selama (n) menit */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 font-extrabold text-[11px] border border-emerald-200/60 dark:border-emerald-800/40">
-                            <Icon name="pace" className="w-3.5 h-3.5" />
-                            <span>
+                          {/* Material */}
+                          <TableCell className="max-w-[200px] truncate">
+                            {note ? (
+                              <Link
+                                to={`/materials/${note.id}/view`}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                              >
+                                <FileText
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{note.title}</span>
+                              </Link>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {t("teachingLogs.unassigned")}
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Duration */}
+                          <TableCell>
+                            <Badge variant="success" className="tabular-nums">
+                              <Gauge className="size-3" aria-hidden="true" />
                               {t("teachingLogs.taughtForMinutes", {
                                 minutes: session.durationMinutes,
                               })}
-                            </span>
+                            </Badge>
+                          </TableCell>
+
+                          {/* Actions */}
+                          <TableCell className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("teachingLogs.deleteBtn")}
+                              onClick={() => setSessionToDelete(session)}
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Card List View */}
+              <div className="space-y-3 md:hidden">
+                {filteredSessions.map((session) => {
+                  const cls = classesById.get(session.classId);
+                  const subj = session.subjectId
+                    ? subjectsById.get(session.subjectId)
+                    : undefined;
+                  const note = session.noteId
+                    ? notesById.get(session.noteId)
+                    : undefined;
+
+                  return (
+                    <div
+                      key={session.id}
+                      className="space-y-3 rounded-lg border border-border bg-muted/30 p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground tabular-nums">
+                            <Calendar
+                              className="size-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>{formatSessionDate(session)}</span>
                           </div>
-                        </td>
+                          <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
+                            <Clock3 className="size-3.5" aria-hidden="true" />
+                            <span>{formatSessionTimeRange(session)}</span>
+                          </div>
+                        </div>
 
-                        {/* Aksi */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <button
-                            onClick={() => setSessionToDelete(session)}
-                            title={t("teachingLogs.deleteBtn")}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all opacity-80 group-hover:opacity-100 cursor-pointer"
-                          >
-                            <Icon name="delete" className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("teachingLogs.deleteBtn")}
+                          onClick={() => setSessionToDelete(session)}
+                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </div>
 
-            {/* Mobile Card List View */}
-            <div className="md:hidden space-y-3">
-              {filteredSessions.map((session) => {
-                const cls = classesById.get(session.classId);
-                const subj = session.subjectId
-                  ? subjectsById.get(session.subjectId)
-                  : undefined;
-                const note = session.noteId
-                  ? notesById.get(session.noteId)
-                  : undefined;
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline">
+                          {cls?.name || t("teachingLogs.unassigned")}
+                        </Badge>
+                        {subj ? (
+                          <Badge variant="secondary">{subj.name}</Badge>
+                        ) : (
+                          <span className="text-xs italic text-muted-foreground">
+                            {t("teachingLogs.generalSubject")}
+                          </span>
+                        )}
+                      </div>
 
-                return (
-                  <div
-                    key={session.id}
-                    className="p-4 rounded-2xl border border-gray-100 dark:border-gray-700/60 bg-gray-50/50 dark:bg-gray-800/30 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="font-bold text-xs text-text dark:text-white flex items-center gap-1.5">
-                          <Icon
-                            name="calendar_today"
-                            className="w-3.5 h-3.5 text-primary"
+                      {note && (
+                        <Link
+                          to={`/materials/${note.id}/view`}
+                          className="flex items-center gap-1.5 rounded-md border border-border bg-card p-2 text-xs font-medium text-primary hover:underline"
+                        >
+                          <FileText
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
                           />
-                          <span>{formatSessionDate(session)}</span>
-                        </div>
-                        <div className="text-[11px] font-mono text-gray-500 flex items-center gap-1">
-                          <Icon name="schedule" className="w-3.5 h-3.5" />
-                          <span>{formatSessionTimeRange(session)}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => setSessionToDelete(session)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                      >
-                        <Icon name="delete" className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">
-                        {cls?.name || t("teachingLogs.unassigned")}
-                      </span>
-
-                      {subj ? (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200/60 dark:border-sky-800/40">
-                          {subj.name}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-gray-400 italic">
-                          {t("teachingLogs.generalSubject")}
-                        </span>
+                          <span className="truncate">{note.title}</span>
+                        </Link>
                       )}
-                    </div>
 
-                    {note && (
-                      <div className="text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-100 dark:border-gray-700/50 flex items-center gap-1.5">
-                        <Icon
-                          name="description"
-                          className="w-3.5 h-3.5 text-primary shrink-0"
-                        />
-                        <span className="truncate">{note.title}</span>
+                      <Separator />
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {t("teachingLogs.calculatedDuration")}
+                        </span>
+                        <Badge variant="success" className="tabular-nums">
+                          {t("teachingLogs.taughtForMinutes", {
+                            minutes: session.durationMinutes,
+                          })}
+                        </Badge>
                       </div>
-                    )}
-
-                    <div className="pt-1 flex items-center justify-between border-t border-gray-100 dark:border-gray-700/50">
-                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                        {t("teachingLogs.calculatedDuration")}
-                      </span>
-                      <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                        {t("teachingLogs.taughtForMinutes", {
-                          minutes: session.durationMinutes,
-                        })}
-                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Dialog: Record Manual Teaching Session */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
@@ -890,23 +967,26 @@ export function TeachingLogsView() {
           <form onSubmit={handleSaveManualSession}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Icon name="more_time" className="w-5 h-5 text-primary" />
+                <Clock className="size-4 text-primary" aria-hidden="true" />
                 {t("teachingLogs.addManualTitle")}
               </DialogTitle>
+              <DialogDescription>
+                {t("teachingLogs.addManualDesc")}
+              </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              {/* Kelas (Required) */}
+              {/* Class (Required) */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                <Label>
                   {t("teachingLogs.selectClass")}{" "}
-                  <span className="text-rose-500">*</span>
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Select
                   value={formClassId}
                   onValueChange={handleFormClassChange}
                 >
-                  <SelectTrigger className="h-9 text-xs">
+                  <SelectTrigger className="w-full">
                     <SelectValue
                       placeholder={t("teachingLogs.selectClassPlaceholder")}
                     >
@@ -926,16 +1006,11 @@ export function TeachingLogsView() {
                 </Select>
               </div>
 
-              {/* Mata Pelajaran (Optional) */}
+              {/* Subject (Optional) */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                  {t("teachingLogs.selectSubject")}
-                </Label>
-                <Select
-                  value={formSubjectId}
-                  onValueChange={setFormSubjectId}
-                >
-                  <SelectTrigger className="h-9 text-xs">
+                <Label>{t("teachingLogs.selectSubject")}</Label>
+                <Select value={formSubjectId} onValueChange={setFormSubjectId}>
+                  <SelectTrigger className="w-full">
                     <SelectValue
                       placeholder={t("teachingLogs.selectSubjectPlaceholder")}
                     >
@@ -960,16 +1035,11 @@ export function TeachingLogsView() {
                 </Select>
               </div>
 
-              {/* Materi Ajar (Optional) */}
+              {/* Material (Optional) */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                  {t("teachingLogs.selectMaterial")}
-                </Label>
-                <Select
-                  value={formNoteId}
-                  onValueChange={setFormNoteId}
-                >
-                  <SelectTrigger className="h-9 text-xs">
+                <Label>{t("teachingLogs.selectMaterial")}</Label>
+                <Select value={formNoteId} onValueChange={setFormNoteId}>
+                  <SelectTrigger className="w-full">
                     <SelectValue
                       placeholder={t("teachingLogs.selectMaterialPlaceholder")}
                     >
@@ -994,86 +1064,63 @@ export function TeachingLogsView() {
                 </Select>
               </div>
 
-              {/* Tanggal Sesi */}
+              {/* Session Date */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                  {t("teachingLogs.sessionDate")}
-                </Label>
-                <Input
-                  type="date"
+                <Label>{t("teachingLogs.sessionDate")}</Label>
+                <DatePicker
                   value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className="h-9 text-xs"
-                  required
+                  onChange={setFormDate}
+                  clearable={false}
                 />
               </div>
 
-              {/* Waktu Mulai & Selesai */}
+              {/* Start & End Time */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    {t("teachingLogs.startTime")}
-                  </Label>
-                  <Input
-                    type="time"
+                  <Label>{t("teachingLogs.startTime")}</Label>
+                  <TimePicker
                     value={formStartTime}
-                    onChange={(e) => setFormStartTime(e.target.value)}
-                    className="h-9 text-xs font-mono"
-                    required
+                    onChange={setFormStartTime}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                    {t("teachingLogs.endTime")}
-                  </Label>
-                  <Input
-                    type="time"
-                    value={formEndTime}
-                    onChange={(e) => setFormEndTime(e.target.value)}
-                    className="h-9 text-xs font-mono"
-                    required
-                  />
+                  <Label>{t("teachingLogs.endTime")}</Label>
+                  <TimePicker value={formEndTime} onChange={setFormEndTime} />
                 </div>
               </div>
 
               {/* Calculated Duration Banner */}
-              <div className="p-3 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-200/70 dark:border-gray-700 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Icon name="pace" className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                    {t("teachingLogs.calculatedDuration")}:
-                  </span>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <Gauge className="size-4 text-primary" aria-hidden="true" />
+                  <span>{t("teachingLogs.calculatedDuration")}:</span>
                 </div>
-                <span
-                  className={cn(
-                    "text-xs font-extrabold px-2.5 py-0.5 rounded-full",
-                    manualDurationMinutes > 0
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                      : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
-                  )}
+                <Badge
+                  variant={
+                    manualDurationMinutes > 0 ? "success" : "destructive"
+                  }
+                  className="tabular-nums"
                 >
                   {manualDurationMinutes > 0
                     ? t("teachingLogs.taughtForMinutes", {
                         minutes: manualDurationMinutes,
                       })
                     : t("teachingLogs.errorInvalidTime")}
-                </span>
+                </Badge>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setIsAddOpen(false)}
-                className="text-xs"
               >
                 {t("teachingLogs.cancelBtn")}
               </Button>
               <Button
                 type="submit"
                 disabled={isSubmitting || manualDurationMinutes <= 0}
-                className="text-xs font-bold"
               >
                 {isSubmitting
                   ? t("teachingLogs.savingSession")
@@ -1084,27 +1131,26 @@ export function TeachingLogsView() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Delete Confirmation */}
-      <Dialog
+      {/* AlertDialog: Delete Confirmation */}
+      <AlertDialog
         open={sessionToDelete !== null}
         onOpenChange={(open) => {
           if (!open) setSessionToDelete(null);
         }}
       >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-600">
-              <Icon name="warning" className="w-5 h-5" />
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="size-4" aria-hidden="true" />
               {t("teachingLogs.deleteTitle")}
-            </DialogTitle>
-          </DialogHeader>
-
-          <p className="text-xs text-gray-600 dark:text-gray-300 py-2">
-            {t("teachingLogs.deleteConfirm")}
-          </p>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("teachingLogs.deleteConfirm")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
 
           {sessionToDelete && (
-            <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-xl text-xs space-y-1 font-mono text-gray-500 mb-2">
+            <div className="space-y-1 rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs text-muted-foreground tabular-nums">
               <div>
                 {t("teachingLogs.tableHeaderDate")}: {sessionToDelete.date}
               </div>
@@ -1114,33 +1160,28 @@ export function TeachingLogsView() {
               </div>
               <div>
                 {t("teachingLogs.tableHeaderDuration")}:{" "}
-                {sessionToDelete.durationMinutes} {t("teachingLogs.minutesUnit")}
+                {sessionToDelete.durationMinutes}{" "}
+                {t("teachingLogs.minutesUnit")}
               </div>
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setSessionToDelete(null)}
-              className="text-xs"
-            >
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>
               {t("teachingLogs.cancelBtn")}
-            </Button>
-            <Button
-              type="button"
+            </AlertDialogCancel>
+            <AlertDialogAction
               variant="destructive"
               disabled={isDeleting}
               onClick={handleDeleteSession}
-              className="text-xs font-bold"
             >
               {t("teachingLogs.deleteBtn")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
 export default TeachingLogsView;

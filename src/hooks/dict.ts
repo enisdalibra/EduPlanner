@@ -64,6 +64,8 @@ export const dict = {
       error: "Pembaruan gagal diterapkan. Periksa koneksi Anda lalu coba lagi."
     },
     dashboard: {
+      title: "Dashboard",
+      desc: "Ringkasan kelas, jadwal hari ini, tugas, dan statistik mengajar Anda.",
       exportBtn: "Export Data",
       exporting: "Mengekspor...",
       studentData: "TOTAL DATA SISWA",
@@ -100,7 +102,12 @@ export const dict = {
       openClass: "Buka Kelas",
       totalHours: "Total Jam",
       totalSessions: "Total Sesi",
-      sessionsUnit: "Sesi"
+      sessionsUnit: "Sesi",
+      tasksPendingHint: "Selesaikan tugas kalender Anda",
+      tasksAllDoneHint: "Semua tugas telah selesai",
+      classesCount: "{{count}} Kelas",
+      viewClass: "Lihat",
+      loadError: "Gagal memuat data dashboard. Coba muat ulang halaman."
     },
     profilePage: {
       title: "Profil Pengajar",
@@ -555,7 +562,25 @@ export const dict = {
       errorSave: "Gagal menyimpan tugas",
       successSaveNew: "Tugas baru berhasil ditambahkan",
       successSaveEdit: "Tugas berhasil diperbarui",
-      deadlinePrefix: "Deadline:"
+      deadlinePrefix: "Deadline:",
+      clickDateHint: "Klik tanggal mana saja untuk melihat dan mengelola tugas.",
+      prevMonth: "Bulan sebelumnya",
+      nextMonth: "Bulan berikutnya",
+      todayBtn: "Hari ini",
+      completedColorLabel: "Warna Selesai:",
+      colorPrimary: "Biru",
+      colorSuccess: "Hijau",
+      legendAllDone: "Semua Selesai",
+      legendUncompleted: "Belum Selesai",
+      legendFuture: "Mendatang",
+      legendNoTasks: "Tanpa Tugas",
+      moreClasses: "+{{count}} lainnya",
+      notificationGranted: "Notifikasi berhasil diaktifkan!",
+      notificationDenied: "Notifikasi ditolak. Anda tidak akan menerima pengingat.",
+      classNotFound: "Kelas tidak ditemukan",
+      subjectNotFound: "Mata pelajaran tidak ditemukan",
+      removeTagLabel: "Hapus tag {{tag}}",
+      loadError: "Gagal memuat data kalender. Coba muat ulang halaman."
     },
     studentsPage: {
       title: "Data Master Siswa",
@@ -983,7 +1008,8 @@ export const dict = {
       twelveMonths: "12 Bulan",
       viewMaterial: "Lihat Materi",
       unassigned: "-",
-      openTimerHint: "Gunakan timer di bilah atas untuk mencatat durasi secara langsung saat Anda mengajar di kelas."
+      openTimerHint: "Gunakan timer di bilah atas untuk mencatat durasi secara langsung saat Anda mengajar di kelas.",
+      loadError: "Gagal memuat riwayat log mengajar. Coba muat ulang halaman."
     }
   },
   en: {
@@ -1051,6 +1077,8 @@ export const dict = {
       error: "The update could not be applied. Check your connection and try again."
     },
     dashboard: {
+      title: "Dashboard",
+      desc: "Overview of your classes, today's schedule, tasks, and teaching statistics.",
       exportBtn: "Export Data",
       exporting: "Exporting...",
       studentData: "TOTAL STUDENT DATA",
@@ -1086,7 +1114,12 @@ export const dict = {
       openClass: "Open Class",
       totalHours: "Total Hours",
       totalSessions: "Total Sessions",
-      sessionsUnit: "Sessions"
+      sessionsUnit: "Sessions",
+      tasksPendingHint: "Complete your calendar tasks",
+      tasksAllDoneHint: "All tasks completed",
+      classesCount: "{{count}} Classes",
+      viewClass: "View",
+      loadError: "Failed to load dashboard data. Please try reloading the page."
     },
     profilePage: {
       title: "Teacher Profile",
@@ -1541,7 +1574,25 @@ export const dict = {
       errorSave: "Failed to save task",
       successSaveNew: "New task successfully added",
       successSaveEdit: "Task successfully updated",
-      deadlinePrefix: "Deadline:"
+      deadlinePrefix: "Deadline:",
+      clickDateHint: "Click any date to view and manage tasks for that day.",
+      prevMonth: "Previous month",
+      nextMonth: "Next month",
+      todayBtn: "Today",
+      completedColorLabel: "Completed Color:",
+      colorPrimary: "Cobalt",
+      colorSuccess: "Emerald",
+      legendAllDone: "All Done",
+      legendUncompleted: "Uncompleted",
+      legendFuture: "Future",
+      legendNoTasks: "No Tasks",
+      moreClasses: "+{{count}} more",
+      notificationGranted: "Notifications enabled successfully!",
+      notificationDenied: "Notifications denied. You won't receive reminders.",
+      classNotFound: "Class not found",
+      subjectNotFound: "Subject not found",
+      removeTagLabel: "Remove tag {{tag}}",
+      loadError: "Failed to load calendar data. Please try reloading the page."
     },
     studentsPage: {
       title: "Students Master Data",
@@ -1969,7 +2020,8 @@ export const dict = {
       twelveMonths: "12 Months",
       viewMaterial: "View Material",
       unassigned: "-",
-      openTimerHint: "Use the timer in the top bar to track your face-to-face teaching duration in real time."
+      openTimerHint: "Use the timer in the top bar to track your face-to-face teaching duration in real time.",
+      loadError: "Failed to load teaching logs. Please try reloading the page."
     }
   }
 }
