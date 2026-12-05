@@ -16,13 +16,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      className="toaster group"
+      className="toaster group z-[70]"
       icons={{
         success: <CircleCheck className="size-4 text-success" aria-hidden="true" />,
         info: <Info className="size-4 text-primary" aria-hidden="true" />,
         warning: <TriangleAlert className="size-4 text-warning" aria-hidden="true" />,
         error: <OctagonX className="size-4 text-destructive" aria-hidden="true" />,
-        loading: <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />,
+        loading: <Loader2 className="size-4 animate-spin motion-reduce:animate-none text-muted-foreground" aria-hidden="true" />,
       }}
       style={
         {

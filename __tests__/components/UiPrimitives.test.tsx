@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("recharts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("recharts")>()
@@ -75,6 +75,9 @@ import { Switch } from "@/components/ui/switch"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 describe("Core base-vega UI primitives", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
   it("supports semantic variants including success and warning on Button, Badge, and Alert", () => {
     render(
       <div>
@@ -251,9 +254,10 @@ describe("Core base-vega UI primitives", () => {
   it("renders ChartContainer, ChartTooltipContent, and ChartLegendContent with chart config", () => {
     const config: ChartConfig = {
       hadir: { label: "Hadir", color: "var(--chart-1)" },
+      unsafe: { label: "Unsafe", color: "red; } body { display: none" },
     }
 
-    render(
+    const { container } = render(
       <ChartContainer config={config}>
         <div>
           <ChartTooltipContent
@@ -271,5 +275,28 @@ describe("Core base-vega UI primitives", () => {
     expect(screen.getAllByText("Hadir")).toHaveLength(2)
     expect(screen.getByText("28")).toBeInTheDocument()
     expect(screen.getByText("Senin")).toBeInTheDocument()
+
+    const styleTag = container.querySelector("style")
+    expect(styleTag?.textContent).toContain("--color-hadir: var(--chart-1);")
+    expect(styleTag?.textContent).not.toContain("display: none")
+  })
+
+  it("hydrates uncontrolled SidebarProvider open state from localStorage", () => {
+    window.localStorage.setItem("eduplanner:sidebar-open", "false")
+    const { container } = render(
+      <TooltipProvider>
+        <SidebarProvider defaultOpen>
+          <Sidebar variant="inset" collapsible="icon">
+            <SidebarContent />
+          </Sidebar>
+          <SidebarInset />
+        </SidebarProvider>
+      </TooltipProvider>
+    )
+
+    expect(container.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
+      "data-state",
+      "collapsed"
+    )
   })
 })

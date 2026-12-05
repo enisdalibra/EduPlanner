@@ -148,7 +148,7 @@ function ClockFace({
             aria-label={
               selection === "hour" ? `${label} hour` : `${label} minutes`
             }
-            className="cursor-pointer outline-none"
+            className="group/clock-item cursor-pointer outline-none"
             onClick={(event) => {
               event.stopPropagation()
               if (selection === "hour") {
@@ -169,14 +169,16 @@ function ClockFace({
               }
             }}
           >
-            {isSelected && (
-              <circle
-                cx={position.x}
-                cy={position.y}
-                r="20"
-                className="fill-primary"
-              />
-            )}
+            <circle
+              cx={position.x}
+              cy={position.y}
+              r="20"
+              strokeWidth="2"
+              className={cn(
+                "stroke-transparent transition-colors group-focus-visible/clock-item:stroke-ring",
+                isSelected ? "fill-primary" : "fill-transparent"
+              )}
+            />
             <text
               x={position.x}
               y={position.y}
