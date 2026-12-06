@@ -398,7 +398,7 @@ dialog.mermaid-lightbox:modal {
 dialog.mermaid-lightbox::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(17, 24, 39, 0.72);
+  background-color: oklch(0.145 0 0 / 0.72);
   backdrop-filter: blur(6px);
 }
 
@@ -418,11 +418,8 @@ dialog.mermaid-lightbox::backdrop {
   float: left;
   height: 0;
   pointer-events: none;
-  color: rgb(156 163 175 / 0.8);
-}
-
-.dark .edu-visual-editor .tiptap p.is-editor-empty:first-child::before {
-  color: rgb(255 255 255 / 0.25);
+  color: var(--muted-foreground);
+  opacity: 0.65;
 }
 
 .edu-visual-editor .tiptap ul[data-type="taskList"] {
@@ -457,30 +454,21 @@ dialog.mermaid-lightbox::backdrop {
   table-layout: fixed;
   margin: 1rem 0;
   overflow: hidden;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
 }
 
 .edu-visual-editor .tiptap th,
 .edu-visual-editor .tiptap td {
-  border: 1px solid rgb(209 213 219 / 0.8);
+  border: 1px solid var(--border);
   padding: 0.5rem 0.75rem;
   vertical-align: top;
   min-width: 4rem;
 }
 
-.dark .edu-visual-editor .tiptap th,
-.dark .edu-visual-editor .tiptap td {
-  border-color: rgb(255 255 255 / 0.16);
-}
-
 .edu-visual-editor .tiptap th {
-  background-color: rgb(243 244 246 / 0.8);
+  background-color: var(--muted);
   font-weight: 600;
   text-align: left;
-}
-
-.dark .edu-visual-editor .tiptap th {
-  background-color: rgb(255 255 255 / 0.06);
 }
 
 .edu-visual-editor .tiptap .selectedCell {
@@ -494,6 +482,6 @@ dialog.mermaid-lightbox::backdrop {
 }
 
 .dark .edu-visual-editor .tiptap a {
-  color: color-mix(in srgb, var(--primary) 65%, white);
+  color: color-mix(in oklch, var(--primary) 72%, white);
 }
 

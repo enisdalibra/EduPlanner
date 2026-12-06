@@ -1,26 +1,39 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  FileSearch,
+  HelpCircle,
+  Loader2,
+  Trophy,
+  X,
+  XCircle,
+} from "lucide-react";
 import { db } from "@/db/database";
-import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { ContentZoomControls } from "@/components/ui/ContentZoomControls";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { useContentZoom } from "@/hooks/useContentZoom";
-
 import { parseQuiz, type QuizQuestion } from "@/lib/quizParser";
 import { useTranslation } from "@/hooks/useTranslation";
-import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
 type AnswerState = {
-  selectedIndex: number;   // which option was chosen (-1 = not answered)
+  selectedIndex: number; // which option was chosen (-1 = not answered)
   isCorrect: boolean;
 };
 
 // ─── Option Button ──────────────────────────────────────────────────────────────
 
-const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 interface OptionButtonProps {
   letter: string;
@@ -31,44 +44,54 @@ interface OptionButtonProps {
   onClick: () => void;
 }
 
-function OptionButton({ letter, text, isCorrect, isSelected, isRevealed, onClick }: OptionButtonProps) {
-  let buttonClass = "w-full text-left flex items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 rounded-xl sm:rounded-2xl border-2 transition-all duration-200 cursor-pointer active:scale-[0.99]";
-  let letterClass = "w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg flex-shrink-0 transition-all duration-200";
-
-  if (!isRevealed) {
-    // Not yet answered — neutral with hover effect
-    buttonClass += " bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-primary hover:bg-primary/5 hover:shadow-sm";
-    letterClass += " bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300";
-  } else if (isCorrect) {
-    // This is the correct answer — always green
-    buttonClass += " bg-success/10 border-success shadow-sm shadow-success/20";
-    letterClass += " bg-success text-white";
-  } else if (isSelected && !isCorrect) {
-    // Wrong selection — red
-    buttonClass += " bg-danger/10 border-danger shadow-sm shadow-danger/20";
-    letterClass += " bg-danger text-white";
-  } else {
-    // Other options after reveal — dimmed
-    buttonClass += " bg-gray-50/60 dark:bg-gray-900/60 border-gray-100 dark:border-gray-800 opacity-50";
-    letterClass += " bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400";
-  }
-
+function OptionButton({
+  letter,
+  text,
+  isCorrect,
+  isSelected,
+  isRevealed,
+  onClick,
+}: OptionButtonProps) {
   return (
     <button
-      className={buttonClass}
+      type="button"
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-4 rounded-xl border-2 px-5 py-3.5 text-left transition-all duration-200 active:scale-[0.99] sm:px-6 sm:py-4",
+        !isRevealed &&
+          "border-border bg-card hover:border-primary hover:bg-primary/5 hover:shadow-xs",
+        isRevealed && isCorrect && "border-success bg-success/10",
+        isRevealed && isSelected && !isCorrect && "border-destructive bg-destructive/10",
+        isRevealed && !isCorrect && !isSelected && "border-border/60 bg-muted/40 opacity-50",
+      )}
       onClick={onClick}
       disabled={isRevealed}
       aria-pressed={isSelected}
     >
-      <span className={letterClass}>{letter}</span>
-      <span className="text-base sm:text-lg font-medium text-text dark:text-white leading-snug">
+      <span
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-lg text-base font-bold transition-colors sm:size-10 sm:text-lg",
+          !isRevealed && "bg-muted text-foreground",
+          isRevealed && isCorrect && "bg-success text-success-foreground",
+          isRevealed && isSelected && !isCorrect && "bg-destructive text-destructive-foreground",
+          isRevealed && !isCorrect && !isSelected && "bg-muted text-muted-foreground",
+        )}
+      >
+        {letter}
+      </span>
+      <span className="text-base font-medium leading-snug text-foreground sm:text-lg">
         <MarkdownRenderer inline>{text}</MarkdownRenderer>
       </span>
       {isRevealed && isCorrect && (
-        <Icon name="check_circle" className="ml-auto text-success text-[24px] sm:text-[28px] flex-shrink-0" />
+        <CheckCircle2
+          className="ml-auto size-6 shrink-0 text-success sm:size-7"
+          aria-hidden="true"
+        />
       )}
       {isRevealed && isSelected && !isCorrect && (
-        <Icon name="cancel" className="ml-auto text-danger text-[24px] sm:text-[28px] flex-shrink-0" />
+        <XCircle
+          className="ml-auto size-6 shrink-0 text-destructive sm:size-7"
+          aria-hidden="true"
+        />
       )}
     </button>
   );
@@ -86,80 +109,114 @@ interface ResultsScreenProps {
 
 function ResultsScreen({ questions, answers, onReview, onBack, t }: ResultsScreenProps) {
   const totalAnswered = Object.keys(answers).length;
-  const correctCount = Object.values(answers).filter(a => a.isCorrect).length;
+  const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = totalAnswered - correctCount;
   const totalScore = Math.round(
     Object.entries(answers).reduce((sum, [idx, ans]) => {
       if (ans.isCorrect) return sum + questions[Number(idx)].pointValue;
       return sum;
-    }, 0)
+    }, 0),
   );
 
-  // Determine grade label
   const grade =
-    totalScore >= 90 ? { label: "Luar Biasa! 🌟", color: "text-success" } :
-    totalScore >= 75 ? { label: "Bagus! 👍", color: "text-primary" } :
-    totalScore >= 60 ? { label: "Cukup Baik", color: "text-warning" } :
-    { label: "Perlu Latihan", color: "text-danger" };
+    totalScore >= 90
+      ? { label: "Luar Biasa!", color: "text-success" }
+      : totalScore >= 75
+        ? { label: "Bagus!", color: "text-primary" }
+        : totalScore >= 60
+          ? { label: "Cukup Baik", color: "text-warning" }
+          : { label: "Perlu Latihan", color: "text-destructive" };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-background dark:bg-gray-900 p-8">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-8 text-foreground">
       {/* Score circle */}
-      <div className="relative w-52 h-52 mb-8">
-        <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" className="text-gray-100 dark:text-gray-800" />
+      <div className="relative mb-8 size-52">
+        <svg className="size-full -rotate-90" viewBox="0 0 100 100">
           <circle
-            cx="50" cy="50" r="42" fill="none" strokeWidth="8"
-            strokeDasharray={`${2 * Math.PI * 42 * totalScore / 100} ${2 * Math.PI * 42 * (1 - totalScore / 100)}`}
+            cx="50"
+            cy="50"
+            r="42"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="8"
+            className="text-muted"
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r="42"
+            fill="none"
+            strokeWidth="8"
+            strokeDasharray={`${(2 * Math.PI * 42 * totalScore) / 100} ${2 * Math.PI * 42 * (1 - totalScore / 100)}`}
             strokeLinecap="round"
-            className={totalScore >= 75 ? "text-success" : totalScore >= 60 ? "text-primary" : "text-danger"}
+            className={
+              totalScore >= 75
+                ? "text-success"
+                : totalScore >= 60
+                  ? "text-primary"
+                  : "text-destructive"
+            }
             stroke="currentColor"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-5xl font-black text-text dark:text-white">{totalScore}</span>
-          <span className="text-lg text-gray-500 dark:text-gray-400 font-medium">/ 100</span>
+          <span className="font-heading text-5xl font-black text-foreground tabular-nums">
+            {totalScore}
+          </span>
+          <span className="text-lg font-medium text-muted-foreground tabular-nums">/ 100</span>
         </div>
       </div>
 
       {/* Title */}
-      <h1 className="text-4xl font-black text-text dark:text-white tracking-tight mb-2">
-        {t('quizView.finishTitle')}
+      <h1 className="mb-2 font-heading text-4xl font-black tracking-tight text-foreground">
+        {t("quizView.finishTitle")}
       </h1>
-      <p className={cn("text-2xl font-bold mb-10", grade.color)}>{grade.label}</p>
+      <p className={cn("mb-10 text-2xl font-bold", grade.color)}>{grade.label}</p>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-6 mb-12 w-full max-w-xl">
-        <div className="panel text-center py-6">
-          <div className="text-4xl font-black text-success mb-1">{correctCount}</div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{t('quizView.totalCorrect')}</div>
-        </div>
-        <div className="panel text-center py-6">
-          <div className="text-4xl font-black text-danger mb-1">{wrongCount}</div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{t('quizView.totalWrong')}</div>
-        </div>
-        <div className="panel text-center py-6">
-          <div className="text-4xl font-black text-primary mb-1">{questions.length}</div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 font-medium uppercase tracking-wider">{t('quizView.totalQuestions')}</div>
-        </div>
+      <div className="mb-12 grid w-full max-w-xl grid-cols-3 gap-4 sm:gap-6">
+        <Card className="text-center">
+          <CardContent className="py-6">
+            <div className="mb-1 font-heading text-4xl font-black text-success tabular-nums">
+              {correctCount}
+            </div>
+            <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+              {t("quizView.totalCorrect")}
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="text-center">
+          <CardContent className="py-6">
+            <div className="mb-1 font-heading text-4xl font-black text-destructive tabular-nums">
+              {wrongCount}
+            </div>
+            <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+              {t("quizView.totalWrong")}
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="text-center">
+          <CardContent className="py-6">
+            <div className="mb-1 font-heading text-4xl font-black text-primary tabular-nums">
+              {questions.length}
+            </div>
+            <div className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+              {t("quizView.totalQuestions")}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Actions */}
-      <div className="flex gap-4">
-        <button
-          onClick={onReview}
-          className="btn btn-ghost text-lg px-8 py-4"
-        >
-          <Icon name="rate_review" className="w-6 h-6" />
-          {t('quizView.reviewBtn')}
-        </button>
-        <button
-          onClick={onBack}
-          className="btn btn-primary text-lg px-8 py-4"
-        >
-          <Icon name="arrow_back" className="w-6 h-6" />
-          {t('quizView.backBtn')}
-        </button>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button type="button" variant="outline" size="lg" onClick={onReview}>
+          <FileSearch className="size-5" aria-hidden="true" />
+          {t("quizView.reviewBtn")}
+        </Button>
+        <Button type="button" size="lg" onClick={onBack}>
+          <ArrowLeft className="size-5" aria-hidden="true" />
+          {t("quizView.backBtn")}
+        </Button>
       </div>
     </div>
   );
@@ -172,7 +229,7 @@ export function QuizView() {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  const note = useLiveQuery(() => id ? db.notes.get(id) : undefined, [id]);
+  const note = useLiveQuery(() => (id ? db.notes.get(id) : undefined), [id]);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, AnswerState>>({});
@@ -186,38 +243,42 @@ export function QuizView() {
     }
   }, [note?.content]);
 
+  const goNext = useCallback(() => {
+    setCurrentIndex((i) => (i < questions.length - 1 ? i + 1 : i));
+  }, [questions.length]);
+
+  const goPrev = useCallback(() => {
+    setCurrentIndex((i) => (i > 0 ? i - 1 : i));
+  }, []);
+
   // Keyboard navigation
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (showResults) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goNext();
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') goPrev();
-    if (e.key === 'Escape') navigate('/evaluations');
-  }, [currentIndex, questions.length, showResults]);
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (showResults) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") goNext();
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") goPrev();
+      if (e.key === "Escape") {
+        if (e.defaultPrevented || document.querySelector("dialog.mermaid-lightbox[open]")) {
+          return;
+        }
+        navigate("/evaluations");
+      }
+    },
+    [goNext, goPrev, navigate, showResults],
+  );
 
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleKeyDown]);
-
-  const goNext = () => {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex(i => i + 1);
-    }
-  };
-
-  const goPrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(i => i - 1);
-    }
-  };
 
   const handleSelectOption = (optionIndex: number) => {
     if (answers[currentIndex] !== undefined) return; // already answered
 
     const isCorrect = questions[currentIndex].options[optionIndex].isCorrect;
-    setAnswers(prev => ({
+    setAnswers((prev) => ({
       ...prev,
-      [currentIndex]: { selectedIndex: optionIndex, isCorrect }
+      [currentIndex]: { selectedIndex: optionIndex, isCorrect },
     }));
   };
 
@@ -257,8 +318,8 @@ export function QuizView() {
   // Loading state
   if (!note) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background dark:bg-gray-900">
-        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="size-10 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
   }
@@ -266,16 +327,20 @@ export function QuizView() {
   // No quiz questions found
   if (questions.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-background dark:bg-gray-900 p-8 text-center">
-        <div className="w-24 h-24 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-6">
-          <Icon name="quiz" className="text-[48px] text-gray-400" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-8 text-center text-foreground">
+        <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+          <HelpCircle className="size-10" aria-hidden="true" />
         </div>
-        <h2 className="text-2xl font-bold text-text dark:text-white mb-3">{t('quizView.noQuestions')}</h2>
-        <p className="text-gray-500 dark:text-gray-400 max-w-md mb-8 leading-relaxed">{t('quizView.noQuestionsHint')}</p>
-        <button onClick={() => navigate('/evaluations')} className="btn btn-primary text-lg px-8 py-4">
-          <Icon name="arrow_back" className="w-5 h-5" />
-          {t('quizView.backBtn')}
-        </button>
+        <h2 className="mb-3 font-heading text-2xl font-bold text-foreground">
+          {t("quizView.noQuestions")}
+        </h2>
+        <p className="mb-8 max-w-md text-sm leading-relaxed text-muted-foreground">
+          {t("quizView.noQuestionsHint")}
+        </p>
+        <Button type="button" size="lg" onClick={() => navigate("/evaluations")}>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t("quizView.backBtn")}
+        </Button>
       </div>
     );
   }
@@ -287,7 +352,7 @@ export function QuizView() {
         questions={questions}
         answers={answers}
         onReview={handleReview}
-        onBack={() => navigate('/evaluations')}
+        onBack={() => navigate("/evaluations")}
         t={t}
       />
     );
@@ -301,16 +366,23 @@ export function QuizView() {
   const isLastQuestion = currentIndex === questions.length - 1;
   const canFinish = answeredCount === questions.length;
   const progressPercent = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
+  const currentScore = Math.round(
+    Object.entries(answers).reduce(
+      (sum, [idx, ans]) => (ans.isCorrect ? sum + questions[Number(idx)].pointValue : sum),
+      0,
+    ),
+  );
 
   return (
-    <div className="relative min-h-screen bg-background dark:bg-gray-900 flex flex-col select-none overflow-x-hidden">
-
+    <div className="relative flex min-h-screen select-none flex-col overflow-x-hidden bg-background text-foreground">
       {/* ── Top Progress Line (Consistent with PresentationView) ── */}
       <div
-        className="fixed top-0 left-0 right-0 z-50 h-1 bg-gray-200/60 dark:bg-white/10 cursor-pointer"
+        className="fixed top-0 right-0 left-0 z-50 h-1 cursor-pointer bg-muted"
         onMouseEnter={() => setIsHeaderHovered(true)}
-        onClick={() => setIsHeaderHovered(p => !p)}
-        title={t('quizView.questionProgress')?.replace('{{current}}', String(currentIndex + 1)).replace('{{total}}', String(questions.length))}
+        onClick={() => setIsHeaderHovered((p) => !p)}
+        title={t("quizView.questionProgress")
+          ?.replace("{{current}}", String(currentIndex + 1))
+          .replace("{{total}}", String(questions.length))}
       >
         <div
           className="h-full bg-primary transition-all duration-500 ease-out"
@@ -318,7 +390,7 @@ export function QuizView() {
         />
       </div>
 
-      {/* ── Top Floating Header HUD (Auto-hide on hover, consistent with PresentationView) ── */}
+      {/* ── Top Floating Header HUD (Auto-hide on hover, UI Chrome) ── */}
       <header
         onMouseEnter={() => setIsHeaderHovered(true)}
         onMouseLeave={() => setIsHeaderHovered(false)}
@@ -329,101 +401,103 @@ export function QuizView() {
           }
         }}
         className={cn(
-          "fixed top-2 left-0 right-0 z-40 px-4 sm:px-6 transition-all duration-300 ease-out",
+          "fixed top-2 right-0 left-0 z-40 px-4 transition-all duration-300 ease-out sm:px-6",
           showHeader
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 -translate-y-4 pointer-events-none"
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-4 opacity-0",
         )}
       >
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           {/* Left: Exit button */}
-          <button
-            onClick={() => navigate('/evaluations')}
-            className="flex items-center gap-2 backdrop-blur-md bg-white/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-white/10 shadow-sm px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white transition-all cursor-pointer"
-            title={t('quizView.exitQuiz')}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/evaluations")}
+            className="bg-card/85 shadow-xs backdrop-blur-md"
+            title={t("quizView.exitQuiz")}
           >
-            <Icon name="close" className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('quizView.exitQuiz')}</span>
-          </button>
+            <X className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("quizView.exitQuiz")}</span>
+          </Button>
 
           {/* Center: Title + Question Dots */}
-          <div className="flex flex-col items-center gap-1 backdrop-blur-md bg-white/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-white/10 shadow-sm px-4 py-1.5 rounded-xl max-w-xs sm:max-w-md">
-            <span className="text-xs sm:text-sm font-bold truncate max-w-[160px] sm:max-w-xs text-center text-text dark:text-white">
+          <div className="flex max-w-xs flex-col items-center gap-1 rounded-xl border border-border bg-card/85 px-4 py-1.5 shadow-xs backdrop-blur-md sm:max-w-md">
+            <span className="max-w-[160px] truncate text-center text-xs font-bold text-foreground sm:max-w-xs sm:text-sm">
               {note.title}
             </span>
-            <div className="flex items-center gap-1 max-w-[220px] sm:max-w-sm overflow-x-auto py-0.5 no-scrollbar">
+            <div className="no-scrollbar flex max-w-[220px] items-center gap-1 overflow-x-auto py-0.5 sm:max-w-sm">
               {questions.map((_, i) => (
                 <button
                   key={i}
+                  type="button"
                   onClick={() => setCurrentIndex(i)}
                   className={cn(
-                    "rounded-full transition-all duration-200 flex-shrink-0 cursor-pointer",
+                    "shrink-0 cursor-pointer rounded-full transition-all duration-200",
                     i === currentIndex
-                      ? "w-5 h-2 bg-primary"
+                      ? "h-2 w-5 bg-primary"
                       : answers[i] !== undefined
                         ? answers[i].isCorrect
-                          ? "w-2 h-2 bg-success"
-                          : "w-2 h-2 bg-danger"
-                        : "w-2 h-2 bg-gray-300 dark:bg-gray-600 hover:opacity-80"
+                          ? "size-2 bg-success"
+                          : "size-2 bg-destructive"
+                        : "size-2 bg-muted-foreground/35 hover:opacity-80",
                   )}
-                  title={`${t('quizView.question')} ${i + 1}`}
+                  title={`${t("quizView.question")} ${i + 1}`}
                 />
               ))}
             </div>
           </div>
 
           {/* Right: Content Zoom + Score badge */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <ContentZoomControls
-              controller={contentZoom}
-              variant="hud"
-            />
-            <div className="flex items-center gap-1.5 bg-primary/10 text-primary border border-primary/20 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-xs font-bold shadow-sm flex-shrink-0">
-              <Icon name="stars" className="w-4 h-4" />
-              <span>
-                {Math.round(Object.entries(answers).reduce((sum, [idx, ans]) =>
-                  ans.isCorrect ? sum + questions[Number(idx)].pointValue : sum, 0
-                ))} / 100
-              </span>
-            </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <ContentZoomControls controller={contentZoom} variant="hud" />
+            <Badge
+              variant="outline"
+              className="h-7 shrink-0 gap-1.5 border-primary/25 bg-primary/10 px-2.5 text-primary shadow-xs backdrop-blur-md tabular-nums"
+            >
+              <Award className="size-3.5" aria-hidden="true" />
+              <span>{currentScore} / 100</span>
+            </Badge>
           </div>
         </div>
       </header>
 
       {/* ── Question Area ── */}
-      <main className="flex-1 flex flex-col justify-center max-w-4xl mx-auto w-full px-4 sm:px-6 pt-14 pb-20 sm:pt-16 sm:pb-24 gap-6">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-6 px-4 pt-14 pb-20 sm:px-6 sm:pt-16 sm:pb-24">
         <div
           key={currentIndex}
           data-testid="quiz-content-viewport"
           data-content-zoom={contentZoom.zoom}
           style={contentZoom.viewportStyle}
-          className="content-zoom-viewport flex flex-col gap-5 sm:gap-6 animate-[viewFadeIn_0.25s_ease-out]"
+          className="content-zoom-viewport flex flex-col gap-5 animate-[viewFadeIn_0.25s_ease-out] sm:gap-6"
         >
           {/* Question number + points */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="bg-primary text-white text-sm sm:text-base font-bold px-3.5 py-1 sm:px-4 sm:py-1.5 rounded-full shadow-sm">
-                {t('quizView.question')} {currentIndex + 1}
-              </span>
+              <Badge className="h-7 px-3 text-sm font-semibold tabular-nums">
+                {t("quizView.question")} {currentIndex + 1}
+              </Badge>
               {isReviewMode && (
-                <span className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 font-medium">
-                  ({t('quizView.of')} {questions.length})
+                <span className="text-xs font-medium text-muted-foreground sm:text-sm tabular-nums">
+                  ({t("quizView.of")} {questions.length})
                 </span>
               )}
             </div>
-            <span className="text-xs sm:text-sm font-bold text-gray-400 dark:text-gray-500">
-              +{question.pointValue} {t('quizView.points')}
+            <span className="text-xs font-semibold text-muted-foreground sm:text-sm tabular-nums">
+              +{question.pointValue} {t("quizView.points")}
             </span>
           </div>
 
           {/* Question text */}
-          <div className="panel-lg !p-5 md:!p-7 rounded-2xl shadow-sm border border-gray-200/80 dark:border-gray-700/80">
-            <div className="prose prose-lg md:prose-xl dark:prose-invert max-w-none [&_p:not(.not-prose_p)]:font-bold [&_p:not(.not-prose_p)]:text-xl md:[&_p:not(.not-prose_p)]:text-2xl [&_p:not(.not-prose_p)]:leading-relaxed [&_p:not(.not-prose_p)]:text-text dark:[&_p:not(.not-prose_p)]:text-white">
-              <MarkdownRenderer>
-                {question.questionMarkdown || question.heading}
-              </MarkdownRenderer>
-            </div>
-          </div>
+          <Card>
+            <CardContent className="p-5 md:p-7">
+              <div className="prose prose-lg md:prose-xl dark:prose-invert max-w-none [&_p:not(.not-prose_p)]:text-xl [&_p:not(.not-prose_p)]:font-bold [&_p:not(.not-prose_p)]:leading-relaxed [&_p:not(.not-prose_p)]:text-foreground md:[&_p:not(.not-prose_p)]:text-2xl">
+                <MarkdownRenderer>
+                  {question.questionMarkdown || question.heading}
+                </MarkdownRenderer>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Options */}
           <div className="flex flex-col gap-3 sm:gap-3.5">
@@ -442,25 +516,35 @@ export function QuizView() {
 
           {/* Feedback message */}
           {isRevealed && (
-            <div className={cn(
-              "flex items-center gap-3 px-5 py-3.5 sm:px-6 sm:py-4 rounded-2xl font-bold text-base sm:text-lg animate-[viewFadeIn_0.2s_ease-out]",
-              answer.isCorrect
-                ? "bg-success/10 text-success border-2 border-success/30"
-                : "bg-danger/10 text-danger border-2 border-danger/30"
-            )}>
-              <Icon name={answer.isCorrect ? "check_circle" : "cancel"} className="text-[24px] sm:text-[28px] flex-shrink-0" />
+            <div
+              className={cn(
+                "flex items-center gap-3 rounded-xl border-2 px-5 py-3.5 text-base font-bold animate-[viewFadeIn_0.2s_ease-out] sm:px-6 sm:py-4 sm:text-lg",
+                answer.isCorrect
+                  ? "border-success/30 bg-success/10 text-success"
+                  : "border-destructive/30 bg-destructive/10 text-destructive",
+              )}
+            >
+              {answer.isCorrect ? (
+                <CheckCircle2 className="size-6 shrink-0 sm:size-7" aria-hidden="true" />
+              ) : (
+                <XCircle className="size-6 shrink-0 sm:size-7" aria-hidden="true" />
+              )}
               <span>
                 {answer.isCorrect
-                  ? t('quizView.answeredCorrectly').replace('{{pts}}', String(question.pointValue))
-                  : t('quizView.answeredWrong') + " " + question.options.find(o => o.isCorrect)?.text
-                }
+                  ? t("quizView.answeredCorrectly").replace(
+                      "{{pts}}",
+                      String(question.pointValue),
+                    )
+                  : t("quizView.answeredWrong") +
+                    " " +
+                    question.options.find((o) => o.isCorrect)?.text}
               </span>
             </div>
           )}
         </div>
       </main>
 
-      {/* ── Bottom Navigation Bar (Auto-hide on hover, compact & clean) ── */}
+      {/* ── Bottom Navigation Bar (Auto-hide on hover, UI Chrome) ── */}
       <footer
         onMouseEnter={() => setIsFooterHovered(true)}
         onMouseLeave={() => setIsFooterHovered(false)}
@@ -471,69 +555,64 @@ export function QuizView() {
           }
         }}
         className={cn(
-          "fixed bottom-2 sm:bottom-3 left-0 right-0 z-40 px-4 sm:px-6 transition-all duration-300 ease-out flex justify-center",
+          "fixed right-0 bottom-2 left-0 z-40 flex justify-center px-4 transition-all duration-300 ease-out sm:bottom-3 sm:px-6",
           showFooter
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 translate-y-4 pointer-events-none"
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none translate-y-4 opacity-0",
         )}
       >
-        <div className="w-full max-w-4xl flex items-center justify-between gap-4 px-4 sm:px-6 py-2.5 rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white/85 dark:bg-gray-800/85 backdrop-blur-md shadow-lg">
-
+        <div className="flex w-full max-w-4xl items-center justify-between gap-4 rounded-xl border border-border bg-card/90 px-4 py-2.5 shadow-lg backdrop-blur-md sm:px-6">
           {/* Prev */}
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={goPrev}
             disabled={currentIndex === 0}
-            className="btn btn-ghost !py-2 !px-3.5 sm:!px-4 text-xs sm:text-sm font-medium flex items-center gap-1.5 disabled:opacity-30 cursor-pointer"
           >
-            <Icon name="arrow_back" className="w-4 h-4" />
-            <span>{t('quizView.prev')}</span>
-          </button>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span>{t("quizView.prev")}</span>
+          </Button>
 
           {/* Center: question counter */}
-          <span className="text-xs sm:text-sm font-bold text-gray-500 dark:text-gray-400 tabular-nums">
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
             {currentIndex + 1} / {questions.length}
           </span>
 
           {/* Next / Finish */}
           {isLastQuestion ? (
-            <button
+            <Button
+              type="button"
+              variant={canFinish ? "default" : "outline"}
+              size="sm"
               onClick={canFinish ? handleFinish : goNext}
-              className={cn(
-                "btn !py-2 !px-4 sm:!px-5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 rounded-xl transition-all cursor-pointer",
-                canFinish
-                  ? "btn-primary shadow-md shadow-primary/20"
-                  : "btn-ghost"
-              )}
             >
               {canFinish ? (
                 <>
-                  <Icon name="emoji_events" className="w-4 h-4" />
-                  <span>{t('quizView.finish')}</span>
+                  <Trophy className="size-4" aria-hidden="true" />
+                  <span>{t("quizView.finish")}</span>
                 </>
               ) : (
                 <>
-                  <span>{t('quizView.next')}</span>
-                  <Icon name="arrow_forward" className="w-4 h-4" />
+                  <span>{t("quizView.next")}</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </>
               )}
-            </button>
+            </Button>
           ) : (
-            <button
-              onClick={goNext}
-              className="btn btn-primary !py-2 !px-4 sm:!px-5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 rounded-xl shadow-md shadow-primary/20 cursor-pointer"
-            >
-              <span>{t('quizView.next')}</span>
-              <Icon name="arrow_forward" className="w-4 h-4" />
-            </button>
+            <Button type="button" size="sm" onClick={goNext}>
+              <span>{t("quizView.next")}</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Button>
           )}
         </div>
       </footer>
 
       {/* Subtle bottom edge trigger for touchscreens / quick hover */}
       <div
-        className="fixed bottom-0 left-0 right-0 h-1.5 z-30 cursor-pointer"
+        className="fixed right-0 bottom-0 left-0 z-30 h-1.5 cursor-pointer"
         onMouseEnter={() => setIsFooterHovered(true)}
-        onClick={() => setIsFooterHovered(p => !p)}
+        onClick={() => setIsFooterHovered((p) => !p)}
       />
     </div>
   );

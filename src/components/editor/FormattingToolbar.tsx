@@ -1,5 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Bold,
+  Code,
+  GitBranch,
+  HelpCircle,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  ListTodo,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  Quote,
+  Redo2,
+  Sigma,
+  SquareCode,
+  Strikethrough,
+  Table,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -8,7 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Icon } from '@/components/ui/icon';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { ImageEmbedDialog } from './ImageEmbedDialog';
@@ -208,34 +231,25 @@ export function FormattingToolbar({
   );
 
   const buttonBase = cn(
-    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-full text-sm transition-colors flex-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-    isDark
-      ? 'text-white/75 hover:bg-white/10 hover:text-white aria-[pressed=true]:bg-primary/25 aria-[pressed=true]:text-primary aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-primary/50'
-      : 'text-gray-600 hover:bg-gray-200/70 hover:text-gray-900 aria-[pressed=true]:bg-primary/12 aria-[pressed=true]:text-primary aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-primary/35',
+    'inline-flex items-center justify-center min-w-8 min-h-8 px-1.5 rounded-md text-sm transition-colors flex-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+    'text-muted-foreground hover:bg-muted hover:text-foreground',
+    'aria-[pressed=true]:bg-primary/15 aria-[pressed=true]:text-primary aria-[pressed=true]:ring-1 aria-[pressed=true]:ring-primary/40',
     'aria-[disabled=true]:opacity-35 aria-[disabled=true]:cursor-not-allowed',
   );
 
   const insertTriggerCls = cn(
-    'inline-flex items-center justify-center gap-1 min-h-8 px-2.5 rounded-full text-xs font-semibold transition-colors flex-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-    isDark
-      ? 'bg-primary/20 text-primary hover:bg-primary/30 border border-primary/35'
-      : 'bg-primary/10 text-primary hover:bg-primary/15 border border-primary/25',
+    'inline-flex items-center justify-center gap-1 min-h-8 px-2.5 rounded-md text-xs font-semibold transition-colors flex-none',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+    'border border-primary/25 bg-primary/10 text-primary hover:bg-primary/15',
     disabled && 'opacity-35 cursor-not-allowed pointer-events-none',
   );
 
-  const separatorCls = cn(
-    'h-5 w-0 border-l mx-0.5 flex-none',
-    isDark ? 'border-white/15' : 'border-gray-200',
-  );
+  const separatorCls = 'mx-0.5 h-5 w-0 flex-none border-l border-border';
 
   const selectCls = cn(
-    'min-h-8 rounded-xl border px-2 py-1 text-xs font-medium outline-none transition-colors flex-none',
-    'focus-visible:ring-2 focus-visible:ring-primary/60',
-    isDark
-      ? 'bg-gray-900 border-white/15 text-white/90 hover:border-white/25'
-      : 'bg-white border-gray-200 text-gray-800 hover:border-gray-300',
+    'min-h-8 flex-none rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground outline-none transition-colors hover:border-ring/60',
+    'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50',
     disabled && 'opacity-40 cursor-not-allowed',
   );
 
@@ -279,7 +293,7 @@ export function FormattingToolbar({
                 onActivate={() => actions.undo?.()}
                 className={buttonBase}
               >
-                <Icon name="undo" className="w-4 h-4" />
+                <Undo2 className="size-4" aria-hidden="true" />
               </ToolbarButton>
               <ToolbarButton
                 label={t('documentEditor.redo')}
@@ -287,7 +301,7 @@ export function FormattingToolbar({
                 onActivate={() => actions.redo?.()}
                 className={buttonBase}
               >
-                <Icon name="redo" className="w-4 h-4" />
+                <Redo2 className="size-4" aria-hidden="true" />
               </ToolbarButton>
             </div>
             <span role="separator" aria-orientation="vertical" className={separatorCls} />
@@ -326,7 +340,7 @@ export function FormattingToolbar({
               onActivate={actions.toggleBold}
               className={buttonBase}
             >
-              <Icon name="format_bold" className="w-4 h-4" />
+              <Bold className="size-4" aria-hidden="true" />
             </ToolbarButton>
             <ToolbarButton
               label={t('documentEditor.italic')}
@@ -335,7 +349,7 @@ export function FormattingToolbar({
               onActivate={actions.toggleItalic}
               className={buttonBase}
             >
-              <Icon name="format_italic" className="w-4 h-4" />
+              <Italic className="size-4" aria-hidden="true" />
             </ToolbarButton>
 
             {showSecondaryInline && (
@@ -347,7 +361,7 @@ export function FormattingToolbar({
                   onActivate={actions.toggleStrike}
                   className={buttonBase}
                 >
-                  <Icon name="strikethrough_s" className="w-4 h-4" />
+                  <Strikethrough className="size-4" aria-hidden="true" />
                 </ToolbarButton>
                 <ToolbarButton
                   label={t('documentEditor.inlineCode')}
@@ -356,7 +370,7 @@ export function FormattingToolbar({
                   onActivate={actions.toggleCode}
                   className={buttonBase}
                 >
-                  <Icon name="code" className="w-4 h-4" />
+                  <Code className="size-4" aria-hidden="true" />
                 </ToolbarButton>
               </>
             )}
@@ -370,7 +384,7 @@ export function FormattingToolbar({
                 onActivate={() => onLinkPopoverOpenChange(!linkPopoverOpen)}
                 className={buttonBase}
               >
-                <Icon name="link" className="w-4 h-4" />
+                <Link2 className="size-4" aria-hidden="true" />
               </ToolbarButton>
             )}
           </div>
@@ -388,7 +402,7 @@ export function FormattingToolbar({
                 onActivate={actions.toggleBulletList}
                 className={buttonBase}
               >
-                <Icon name="format_list_bulleted" className="w-4 h-4" />
+                <List className="size-4" aria-hidden="true" />
               </ToolbarButton>
 
               {showSecondaryInline && (
@@ -400,7 +414,7 @@ export function FormattingToolbar({
                     onActivate={actions.toggleOrderedList}
                     className={buttonBase}
                   >
-                    <Icon name="format_list_numbered" className="w-4 h-4" />
+                    <ListOrdered className="size-4" aria-hidden="true" />
                   </ToolbarButton>
                   <ToolbarButton
                     label={t('documentEditor.taskList')}
@@ -409,7 +423,7 @@ export function FormattingToolbar({
                     onActivate={actions.toggleTaskList}
                     className={buttonBase}
                   >
-                    <Icon name="checklist" className="w-4 h-4" />
+                    <ListTodo className="size-4" aria-hidden="true" />
                   </ToolbarButton>
                 </>
               )}
@@ -428,7 +442,7 @@ export function FormattingToolbar({
                 onActivate={actions.toggleBlockquote}
                 className={buttonBase}
               >
-                <Icon name="format_quote" className="w-4 h-4" />
+                <Quote className="size-4" aria-hidden="true" />
               </ToolbarButton>
               <ToolbarButton
                 label={t('documentEditor.codeBlock')}
@@ -437,7 +451,7 @@ export function FormattingToolbar({
                 onActivate={actions.toggleCodeBlock}
                 className={buttonBase}
               >
-                <Icon name="code_blocks" className="w-4 h-4" />
+                <SquareCode className="size-4" aria-hidden="true" />
               </ToolbarButton>
               <ToolbarButton
                 label={t('documentEditor.horizontalRule')}
@@ -445,7 +459,7 @@ export function FormattingToolbar({
                 onActivate={actions.insertHorizontalRule}
                 className={buttonBase}
               >
-                <Icon name="horizontal_rule" className="w-4 h-4" />
+                <Minus className="size-4" aria-hidden="true" />
               </ToolbarButton>
             </div>
           </>
@@ -469,26 +483,26 @@ export function FormattingToolbar({
               />
             }
           >
-            <Icon name="add" className="w-4 h-4" />
+            <Plus className="size-4" aria-hidden="true" />
             {tier === 'full' && <span>{t('documentEditor.insertShort')}</span>}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel>{t('documentEditor.insertMenuTitle')}</DropdownMenuLabel>
               <DropdownMenuItem onClick={actions.insertTable}>
-                <Icon name="table_chart" className="w-4 h-4" />
+                <Table className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.insertTable')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.insertInlineMath}>
-                <Icon name="functions" className="w-4 h-4" />
+                <Sigma className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.insertInlineMath')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.insertBlockMath}>
-                <Icon name="functions" className="w-4 h-4" />
+                <Sigma className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.insertBlockMath')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.insertMermaid}>
-                <Icon name="account_tree" className="w-4 h-4" />
+                <GitBranch className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.insertMermaid')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -497,7 +511,7 @@ export function FormattingToolbar({
                   setImageDialogOpen(true);
                 }}
               >
-                <Icon name="image" className="w-4 h-4" />
+                <ImageIcon className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.insertImage')}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -505,7 +519,7 @@ export function FormattingToolbar({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={actions.insertQuizTemplate}>
-                  <Icon name="quiz" className="w-4 h-4" />
+                  <HelpCircle className="size-4" aria-hidden="true" />
                   <span>{t('documentEditor.insertQuizTemplate')}</span>
                 </DropdownMenuItem>
               </>
@@ -529,7 +543,7 @@ export function FormattingToolbar({
                 />
               }
             >
-              <Icon name="more_horiz" className="w-4 h-4" />
+              <MoreHorizontal className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
               {tier === 'minimal' && (
@@ -537,11 +551,11 @@ export function FormattingToolbar({
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{t('documentEditor.historyGroup')}</DropdownMenuLabel>
                     <DropdownMenuItem disabled={undoDisabled} onClick={() => actions.undo?.()}>
-                      <Icon name="undo" className="w-4 h-4" />
+                      <Undo2 className="size-4" aria-hidden="true" />
                       <span>{t('documentEditor.undo')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem disabled={redoDisabled} onClick={() => actions.redo?.()}>
-                      <Icon name="redo" className="w-4 h-4" />
+                      <Redo2 className="size-4" aria-hidden="true" />
                       <span>{t('documentEditor.redo')}</span>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
@@ -575,21 +589,21 @@ export function FormattingToolbar({
                 {tier === 'minimal' && (
                   <>
                     <DropdownMenuItem onClick={actions.toggleBold}>
-                      <Icon name="format_bold" className="w-4 h-4" />
+                      <Bold className="size-4" aria-hidden="true" />
                       <span>{t('documentEditor.bold')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={actions.toggleItalic}>
-                      <Icon name="format_italic" className="w-4 h-4" />
+                      <Italic className="size-4" aria-hidden="true" />
                       <span>{t('documentEditor.italic')}</span>
                     </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuItem onClick={actions.toggleStrike}>
-                  <Icon name="strikethrough_s" className="w-4 h-4" />
+                  <Strikethrough className="size-4" aria-hidden="true" />
                   <span>{t('documentEditor.strike')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={actions.toggleCode}>
-                  <Icon name="code" className="w-4 h-4" />
+                  <Code className="size-4" aria-hidden="true" />
                   <span>{t('documentEditor.inlineCode')}</span>
                 </DropdownMenuItem>
                 {(tier === 'compact' || tier === 'minimal') && (
@@ -599,7 +613,7 @@ export function FormattingToolbar({
                       onLinkPopoverOpenChange(true);
                     }}
                   >
-                    <Icon name="link" className="w-4 h-4" />
+                    <Link2 className="size-4" aria-hidden="true" />
                     <span>{t('documentEditor.link')}</span>
                   </DropdownMenuItem>
                 )}
@@ -608,30 +622,30 @@ export function FormattingToolbar({
               <DropdownMenuSeparator />
               {(tier === 'compact' || tier === 'minimal') && (
                 <DropdownMenuItem onClick={actions.toggleBulletList}>
-                  <Icon name="format_list_bulleted" className="w-4 h-4" />
+                  <List className="size-4" aria-hidden="true" />
                   <span>{t('documentEditor.bulletList')}</span>
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onClick={actions.toggleOrderedList}>
-                <Icon name="format_list_numbered" className="w-4 h-4" />
+                <ListOrdered className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.orderedList')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.toggleTaskList}>
-                <Icon name="checklist" className="w-4 h-4" />
+                <ListTodo className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.taskList')}</span>
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={actions.toggleBlockquote}>
-                <Icon name="format_quote" className="w-4 h-4" />
+                <Quote className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.blockquote')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.toggleCodeBlock}>
-                <Icon name="code_blocks" className="w-4 h-4" />
+                <SquareCode className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.codeBlock')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={actions.insertHorizontalRule}>
-                <Icon name="horizontal_rule" className="w-4 h-4" />
+                <Minus className="size-4" aria-hidden="true" />
                 <span>{t('documentEditor.horizontalRule')}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -686,94 +700,80 @@ export function TableControlsBar({
 
   if (!snapshot.isInTable) return null;
 
-  const btnCls = cn(
-    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors flex-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-    'disabled:opacity-35 disabled:cursor-not-allowed',
-    isDark
-      ? 'bg-white/5 text-white/80 hover:bg-white/12 hover:text-white'
-      : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100',
-  );
-
-  const dangerBtnCls = cn(
-    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors flex-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/60',
-    'disabled:opacity-35 disabled:cursor-not-allowed',
-    isDark
-      ? 'bg-danger/15 text-danger hover:bg-danger/25'
-      : 'bg-danger/10 text-danger hover:bg-danger/15',
-  );
-
   return (
     <div
       role="toolbar"
       aria-label={t('documentEditor.tableControlsLabel')}
       className={cn(
-        'flex items-center gap-1.5 overflow-x-auto px-3 sm:px-4 py-1.5 border-b text-xs',
-        isDark
-          ? 'bg-gray-900/90 border-white/10 text-white/70'
-          : 'bg-gray-50/90 border-gray-200 text-gray-600',
+        'flex items-center gap-1.5 overflow-x-auto border-b border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground sm:px-4',
+        isDark && 'dark',
       )}
     >
-      <span className="inline-flex items-center gap-1 font-semibold flex-none mr-1">
-        <Icon name="table_chart" className="w-3.5 h-3.5 text-primary" />
+      <span className="mr-1 inline-flex flex-none items-center gap-1 font-semibold text-foreground">
+        <Table className="size-3.5 text-primary" aria-hidden="true" />
         <span>{t('documentEditor.tableLabel')}</span>
       </span>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         aria-label={t('documentEditor.tableAddRow')}
         disabled={disabled || !snapshot.canAddRow || !actions.addRowAfter}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => actions.addRowAfter?.()}
-        className={btnCls}
       >
-        <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
+        <Plus className="size-3" aria-hidden="true" />
         <span>{t('documentEditor.tableAddRow')}</span>
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         aria-label={t('documentEditor.tableDeleteRow')}
         disabled={disabled || !snapshot.canDeleteRow || !actions.deleteRow}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => actions.deleteRow?.()}
-        className={btnCls}
       >
-        <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
+        <Minus className="size-3" aria-hidden="true" />
         <span>{t('documentEditor.tableDeleteRow')}</span>
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         aria-label={t('documentEditor.tableAddColumn')}
         disabled={disabled || !snapshot.canAddColumn || !actions.addColumnAfter}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => actions.addColumnAfter?.()}
-        className={btnCls}
       >
-        <Icon name="add" className="w-3.5 h-3.5" aria-hidden="true" />
+        <Plus className="size-3" aria-hidden="true" />
         <span>{t('documentEditor.tableAddColumn')}</span>
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         aria-label={t('documentEditor.tableDeleteColumn')}
         disabled={disabled || !snapshot.canDeleteColumn || !actions.deleteColumn}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => actions.deleteColumn?.()}
-        className={btnCls}
       >
-        <Icon name="remove" className="w-3.5 h-3.5" aria-hidden="true" />
+        <Minus className="size-3" aria-hidden="true" />
         <span>{t('documentEditor.tableDeleteColumn')}</span>
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="ghost"
+        size="xs"
         aria-label={t('documentEditor.tableDelete')}
         disabled={disabled || !snapshot.canDeleteTable || !actions.deleteTable}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => actions.deleteTable?.()}
-        className={dangerBtnCls}
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
       >
-        <Icon name="delete" className="w-3.5 h-3.5" aria-hidden="true" />
+        <Trash2 className="size-3" aria-hidden="true" />
         <span>{t('documentEditor.tableDelete')}</span>
-      </button>
+      </Button>
     </div>
   );
 }

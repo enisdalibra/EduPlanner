@@ -1,7 +1,7 @@
 import type { MermaidConfig } from 'mermaid';
 
 const MAX_CACHE_ENTRIES = 100;
-const INTER_FONT_FAMILY = "'Inter', sans-serif";
+const GEIST_FONT_FAMILY = "'Geist Variable', 'Geist', sans-serif";
 
 type MermaidModule = typeof import('mermaid')['default'];
 
@@ -30,32 +30,32 @@ interface MermaidPalette {
 const LIGHT_PALETTE: MermaidPalette = {
   darkMode: false,
   background: '#ffffff',
-  primaryColor: '#eeebfd',
-  primaryBorderColor: '#6246ea',
-  secondaryColor: '#f3f4f6',
-  secondaryBorderColor: '#d1d1e9',
-  tertiaryColor: '#f8f9fa',
-  lineColor: '#6b7280',
-  textColor: '#2b2c34',
-  clusterBkg: '#f8f9fa',
-  clusterBorder: '#d1d1e9',
-  noteBkgColor: '#fef3c7',
-  noteTextColor: '#2b2c34',
-  noteBorderColor: '#f59e0b',
+  primaryColor: '#eff4ff',
+  primaryBorderColor: '#1447e6',
+  secondaryColor: '#f5f5f5',
+  secondaryBorderColor: '#e5e5e5',
+  tertiaryColor: '#fafafa',
+  lineColor: '#737373',
+  textColor: '#0a0a0a',
+  clusterBkg: '#fafafa',
+  clusterBorder: '#e5e5e5',
+  noteBkgColor: '#fef9c3',
+  noteTextColor: '#0a0a0a',
+  noteBorderColor: '#d97706',
 };
 
 const DARK_PALETTE: MermaidPalette = {
   darkMode: true,
-  background: '#1f2937',
-  primaryColor: '#2e2559',
-  primaryBorderColor: '#8b74f7',
-  secondaryColor: '#374151',
-  secondaryBorderColor: '#4b5563',
-  tertiaryColor: '#111827',
-  lineColor: '#9ca3af',
-  textColor: '#f9fafb',
-  clusterBkg: '#111827',
-  clusterBorder: '#374151',
+  background: '#171717',
+  primaryColor: '#172554',
+  primaryBorderColor: '#3b82f6',
+  secondaryColor: '#262626',
+  secondaryBorderColor: '#404040',
+  tertiaryColor: '#0a0a0a',
+  lineColor: '#a3a3a3',
+  textColor: '#fafafa',
+  clusterBkg: '#0a0a0a',
+  clusterBorder: '#404040',
   noteBkgColor: '#451a03',
   noteTextColor: '#fef3c7',
   noteBorderColor: '#f59e0b',
@@ -66,7 +66,7 @@ const BASE_MERMAID_CONFIG: Omit<MermaidConfig, 'themeVariables'> = {
   securityLevel: 'strict',
   suppressErrorRendering: true,
   theme: 'base',
-  fontFamily: INTER_FONT_FAMILY,
+  fontFamily: GEIST_FONT_FAMILY,
 };
 
 let mermaidModulePromise: Promise<MermaidModule> | null = null;
@@ -109,7 +109,7 @@ function setCachedDiagram(key: string, entry: CachedDiagram): void {
 
 /**
  * Builds a CSP-compliant Mermaid configuration using the `base` theme
- * customized to EduPlanner's Light/Dark design tokens and bundled Inter font.
+ * customized to EduPlanner's base-vega Light/Dark design tokens and bundled Geist font.
  */
 export function getMermaidConfig(isDark: boolean): MermaidConfig {
   const p = isDark ? DARK_PALETTE : LIGHT_PALETTE;
@@ -119,7 +119,7 @@ export function getMermaidConfig(isDark: boolean): MermaidConfig {
     themeVariables: {
       darkMode: p.darkMode,
       background: p.background,
-      fontFamily: INTER_FONT_FAMILY,
+      fontFamily: GEIST_FONT_FAMILY,
       primaryColor: p.primaryColor,
       primaryTextColor: p.textColor,
       primaryBorderColor: p.primaryBorderColor,

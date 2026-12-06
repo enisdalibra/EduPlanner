@@ -1,13 +1,29 @@
-import React, { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCheck,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  Loader2,
+  Presentation,
+  X,
+  XCircle,
+} from "lucide-react";
 import { db } from "@/db/database";
-import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ContentZoomControls } from "@/components/ui/ContentZoomControls";
+import { Kbd } from "@/components/ui/kbd";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { useContentZoom } from "@/hooks/useContentZoom";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useIsDark } from "@/hooks/useTheme";
-import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { parsePresentation, type PresentationSlide } from "@/lib/presentationParser";
 
@@ -18,38 +34,6 @@ type AnswerState = {
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
-// ─── Slide Thumbnail Dots ───────────────────────────────────────────────────────
-
-interface ThumbnailsProps {
-  total: number;
-  current: number;
-  isDark: boolean;
-  onChange: (i: number) => void;
-}
-
-function SlideThumbnails({ total, current, isDark, onChange }: ThumbnailsProps) {
-  const activeCls  = isDark ? "bg-white" : "bg-gray-700";
-  const inactiveCls = isDark ? "bg-white/40 hover:bg-white/70" : "bg-gray-400/60 hover:bg-gray-600/80";
-
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-xs">
-      {Array.from({ length: total }, (_, i) => (
-        <button
-          key={i}
-          onClick={() => onChange(i)}
-          className={cn(
-            "rounded-full transition-all duration-200 flex-shrink-0",
-            i === current
-              ? `w-6 h-2.5 ${activeCls}`
-              : `w-2.5 h-2.5 ${inactiveCls}`
-          )}
-          title={`Slide ${i + 1}`}
-        />
-      ))}
-    </div>
-  );
-}
-
 // ─── Main PresentationView ──────────────────────────────────────────────────────
 
 export function PresentationView() {
@@ -58,7 +42,7 @@ export function PresentationView() {
   const { t } = useTranslation();
   const isDark = useIsDark();
 
-  const note = useLiveQuery(() => id ? db.notes.get(id) : undefined, [id]);
+  const note = useLiveQuery(() => (id ? db.notes.get(id) : undefined), [id]);
   const [slides, setSlides] = useState<PresentationSlide[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isThumbsOpen, setIsThumbsOpen] = useState(false);
@@ -75,7 +59,7 @@ export function PresentationView() {
   }, [note?.content, note?.title]);
 
   const goNext = useCallback(() => {
-    setCurrentIndex(i => {
+    setCurrentIndex((i) => {
       const currentSlide = slides[i];
       if (currentSlide?.kind === "quiz" && answers[currentSlide.questionIndex] === undefined) {
         return i;
@@ -85,84 +69,55 @@ export function PresentationView() {
   }, [answers, slides]);
 
   const goPrev = useCallback(() => {
-    setCurrentIndex(i => Math.max(i - 1, 0));
+    setCurrentIndex((i) => Math.max(i - 1, 0));
   }, []);
 
   // Keyboard navigation
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
-        e.preventDefault(); goNext();
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault(); goPrev();
-      } else if (e.key === 'Escape') {
-        navigate('/materials');
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === "Escape") {
+        if (e.defaultPrevented || document.querySelector("dialog.mermaid-lightbox[open]")) {
+          return;
+        }
+        navigate("/materials");
       }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
   }, [goNext, goPrev, navigate]);
 
-  // ── Theme-aware CSS classes ──────────────────────────────────────────────────
-  const bg          = isDark ? "bg-gray-900"  : "bg-white";
-  const textPrimary = isDark ? "text-white"   : "text-gray-900";
-  const textMuted   = isDark ? "text-white/60" : "text-gray-500";
-  const hudBg       = isDark ? "bg-white/10 hover:bg-white/20" : "bg-gray-100 hover:bg-gray-200";
-  const hudText     = isDark ? "text-white/80 hover:text-white" : "text-gray-600 hover:text-gray-900";
-  const thumbsPanel = isDark ? "bg-gray-800 border-white/10" : "bg-white border-gray-200 shadow-xl";
-  const thumbItem   = isDark ? "bg-white/5 text-white/70 hover:bg-white/15" : "bg-gray-50 text-gray-600 hover:bg-gray-100";
-  const progTrack   = isDark ? "bg-white/10" : "bg-gray-200";
-  const headingText = isDark ? "text-white"   : "text-gray-900";
-  const hintText    = isDark ? "text-white/30 font-mono" : "text-gray-400 font-mono";
-
-  // Markdown prose class: use prose-invert only in dark mode
   const proseClass = cn(
     "prose prose-lg md:prose-xl max-w-none",
-    isDark ? "prose-invert" : "prose-gray",
-    isDark
-      ? [
-          "prose-headings:text-white prose-headings:font-bold",
-          "prose-h3:text-2xl prose-h3:text-primary/90 prose-h3:mb-4",
-          "prose-h4:text-xl prose-h4:text-white/80",
-          "prose-p:text-white/85 prose-p:leading-relaxed prose-p:text-lg md:prose-p:text-xl",
-          "prose-strong:text-white prose-strong:font-bold",
-          "prose-em:text-white/70",
-          "prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-base",
-          "prose-pre:bg-white/5 prose-pre:border prose-pre:border-white/10 prose-pre:rounded-2xl",
-          "prose-blockquote:border-l-primary prose-blockquote:border-l-4 prose-blockquote:pl-6 prose-blockquote:text-white/60 prose-blockquote:italic",
-          "prose-ul:text-white/85 prose-ol:text-white/85",
-          "prose-li:text-lg md:prose-li:text-xl prose-li:leading-relaxed prose-li:my-2",
-          "prose-table:text-white/85",
-          "prose-th:text-white prose-th:bg-white/10 prose-th:font-bold prose-th:text-base",
-          "prose-td:text-white/80 prose-td:border-white/10 prose-td:text-base",
-          "prose-hr:border-white/20",
-          "prose-a:text-primary prose-a:no-underline hover:prose-a:underline",
-        ].join(" ")
-      : [
-          "prose-headings:text-gray-900 prose-headings:font-bold",
-          "prose-h3:text-2xl prose-h3:text-primary prose-h3:mb-4",
-          "prose-h4:text-xl prose-h4:text-gray-700",
-          "prose-p:text-gray-700 prose-p:leading-relaxed prose-p:text-lg md:prose-p:text-xl",
-          "prose-strong:text-gray-900 prose-strong:font-bold",
-          "prose-em:text-gray-600",
-          "prose-code:text-primary prose-code:bg-primary/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-base",
-          "prose-pre:bg-gray-50 prose-pre:border prose-pre:border-gray-200 prose-pre:rounded-2xl",
-          "prose-blockquote:border-l-primary prose-blockquote:border-l-4 prose-blockquote:pl-6 prose-blockquote:text-gray-500 prose-blockquote:italic",
-          "prose-ul:text-gray-700 prose-ol:text-gray-700",
-          "prose-li:text-lg md:prose-li:text-xl prose-li:leading-relaxed prose-li:my-2",
-          "prose-table:text-gray-700",
-          "prose-th:text-gray-800 prose-th:bg-gray-100 prose-th:font-bold prose-th:text-base",
-          "prose-td:text-gray-700 prose-td:border-gray-200 prose-td:text-base",
-          "prose-hr:border-gray-200",
-          "prose-a:text-primary prose-a:no-underline hover:prose-a:underline",
-        ].join(" ")
+    isDark ? "prose-invert" : "prose-neutral",
+    "prose-headings:font-heading prose-headings:font-bold prose-headings:text-foreground",
+    "prose-h3:mb-4 prose-h3:text-2xl prose-h3:text-primary",
+    "prose-h4:text-xl prose-h4:text-foreground/85",
+    "prose-p:text-lg prose-p:leading-relaxed prose-p:text-foreground/90 md:prose-p:text-xl",
+    "prose-strong:font-bold prose-strong:text-foreground",
+    "prose-em:text-muted-foreground",
+    "prose-code:rounded prose-code:bg-primary/10 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-base prose-code:text-primary",
+    "prose-pre:rounded-xl prose-pre:border prose-pre:border-border prose-pre:bg-muted/60",
+    "prose-blockquote:border-l-4 prose-blockquote:border-l-primary prose-blockquote:pl-6 prose-blockquote:italic prose-blockquote:text-muted-foreground",
+    "prose-ul:text-foreground/90 prose-ol:text-foreground/90",
+    "prose-li:my-2 prose-li:text-lg prose-li:leading-relaxed md:prose-li:text-xl",
+    "prose-table:text-foreground/90",
+    "prose-th:bg-muted prose-th:text-base prose-th:font-bold prose-th:text-foreground",
+    "prose-td:border-border prose-td:text-base prose-td:text-foreground/85",
+    "prose-hr:border-border",
+    "prose-a:text-primary prose-a:no-underline hover:prose-a:underline",
   );
 
   // ── Loading ──
   if (!note) {
     return (
-      <div className={cn("flex items-center justify-center min-h-screen", bg)}>
-        <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      <div className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}>
+        <Loader2 className="size-10 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
   }
@@ -170,17 +125,20 @@ export function PresentationView() {
   // ── No slides ──
   if (slides.length === 0) {
     return (
-      <div className={cn("flex flex-col items-center justify-center min-h-screen p-8 text-center", bg)}>
-        <Icon name="slideshow" className={cn("text-[64px] mb-4", textMuted)} />
-        <h2 className={cn("text-2xl font-bold mb-2", textPrimary)}>{t('presentationView.noSlides')}</h2>
-        <p className={cn("mb-8 max-w-sm", textMuted)}>{t('presentationView.noSlidesHint')}</p>
-        <button
-          onClick={() => navigate('/materials')}
-          className={cn("btn", isDark ? "btn-ghost text-white border border-white/20" : "btn-ghost")}
-        >
-          <Icon name="arrow_back" className="w-5 h-5" />
-          {t('presentationView.backBtn')}
-        </button>
+      <div className={cn("flex min-h-screen flex-col items-center justify-center bg-background p-8 text-center text-foreground", isDark && "dark")}>
+        <div className="mb-4 flex size-16 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <Presentation className="size-8" aria-hidden="true" />
+        </div>
+        <h2 className="mb-2 font-heading text-2xl font-bold text-foreground">
+          {t("presentationView.noSlides")}
+        </h2>
+        <p className="mb-8 max-w-sm text-sm text-muted-foreground">
+          {t("presentationView.noSlidesHint")}
+        </p>
+        <Button type="button" variant="outline" onClick={() => navigate("/materials")}>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t("presentationView.backBtn")}
+        </Button>
       </div>
     );
   }
@@ -189,17 +147,19 @@ export function PresentationView() {
   const isFirst = currentIndex === 0;
   const isLast = currentIndex === slides.length - 1;
   const progressPercent = slides.length > 1 ? (currentIndex / (slides.length - 1)) * 100 : 100;
-  const quizSlides = slides.filter(candidate => candidate.kind === "quiz");
+  const quizSlides = slides.filter((candidate) => candidate.kind === "quiz");
   const answeredCount = Object.keys(answers).length;
-  const correctCount = Object.values(answers).filter(answer => answer.isCorrect).length;
-  const quizScore = quizSlides.reduce((score, quizSlide) => (
-    answers[quizSlide.questionIndex]?.isCorrect ? score + quizSlide.question.pointValue : score
-  ), 0);
+  const correctCount = Object.values(answers).filter((answer) => answer.isCorrect).length;
+  const quizScore = quizSlides.reduce(
+    (score, quizSlide) =>
+      answers[quizSlide.questionIndex]?.isCorrect ? score + quizSlide.question.pointValue : score,
+    0,
+  );
   const currentAnswer = slide.kind === "quiz" ? answers[slide.questionIndex] : undefined;
 
   const handleSelectOption = (optionIndex: number) => {
     if (slide.kind !== "quiz" || currentAnswer !== undefined) return;
-    setAnswers(previous => ({
+    setAnswers((previous) => ({
       ...previous,
       [slide.questionIndex]: {
         selectedIndex: optionIndex,
@@ -210,43 +170,48 @@ export function PresentationView() {
 
   return (
     <div
-      className={cn("flex flex-col min-h-screen select-none overflow-hidden transition-colors duration-300", bg, textPrimary)}
-      style={{ fontFamily: 'Inter, sans-serif' }}
+      className={cn(
+        "flex min-h-screen select-none flex-col overflow-hidden bg-background text-foreground transition-colors duration-300",
+        isDark && "dark",
+      )}
     >
       {/* ── Progress bar ── */}
-      <div className={cn("fixed top-0 left-0 right-0 z-50 h-1", progTrack)}>
+      <div className="fixed top-0 right-0 left-0 z-50 h-1 bg-muted">
         <div
           className="h-full bg-primary transition-all duration-500 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
-      {/* ── Top HUD ── */}
-      <header className="fixed top-1 left-0 right-0 z-40 flex items-center justify-between px-6 py-3 pointer-events-none">
+      {/* ── Top HUD (UI Chrome) ── */}
+      <header className="pointer-events-none fixed top-1 right-0 left-0 z-40 flex items-center justify-between px-6 py-3">
         {/* Exit button */}
-        <button
-          className={cn(
-            "pointer-events-auto flex items-center gap-2 backdrop-blur px-4 py-2 rounded-xl text-sm font-medium transition-all",
-            hudBg, hudText
-          )}
-          onClick={() => navigate('/materials')}
-          title={t('presentationView.exitBtn')}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="pointer-events-auto bg-card/85 shadow-xs backdrop-blur-md"
+          onClick={() => navigate("/materials")}
+          title={t("presentationView.exitBtn")}
         >
-          <Icon name="close" className="w-4 h-4" />
-          {t('presentationView.exitBtn')}
-        </button>
+          <X className="size-4" aria-hidden="true" />
+          {t("presentationView.exitBtn")}
+        </Button>
 
         {/* Center: title + slide counter */}
-        <div className="pointer-events-auto flex flex-col items-center gap-1">
-          <span className={cn("text-sm font-semibold truncate max-w-xs text-center", textMuted)}>
+        <div className="pointer-events-auto flex flex-col items-center gap-0.5">
+          <span className="max-w-xs truncate text-center text-sm font-semibold text-muted-foreground">
             {note.title}
           </span>
-          <button
-            onClick={() => setIsThumbsOpen(p => !p)}
-            className={cn("text-xs transition-colors", textMuted, "hover:opacity-100 opacity-70")}
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => setIsThumbsOpen((p) => !p)}
+            className="text-xs text-muted-foreground tabular-nums"
           >
-            {t('presentationView.slide')} {currentIndex + 1} / {slides.length}
-          </button>
+            {t("presentationView.slide")} {currentIndex + 1} / {slides.length}
+          </Button>
         </div>
 
         {/* Right: content zoom controls + quiz progress or keyboard hint */}
@@ -257,50 +222,53 @@ export function PresentationView() {
             isDark={isDark}
           />
           {quizSlides.length > 0 ? (
-            <div className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-2 rounded-full text-xs font-bold">
-              <Icon name="quiz" className="w-4 h-4" />
+            <Badge variant="outline" className="h-7 gap-1.5 border-primary/25 bg-primary/10 px-2.5 text-primary tabular-nums">
+              <HelpCircle className="size-3.5" aria-hidden="true" />
               {answeredCount === quizSlides.length
-                ? `${t('presentationView.quizScore')} ${quizScore}/100`
-                : `${t('presentationView.quizProgress')} ${correctCount}/${answeredCount}`}
-            </div>
+                ? `${t("presentationView.quizScore")} ${quizScore}/100`
+                : `${t("presentationView.quizProgress")} ${correctCount}/${answeredCount}`}
+            </Badge>
           ) : (
-            <div className={cn("text-xs hidden lg:block", hintText)}>
-              ← → {t('presentationView.navigate')} · Esc {t('presentationView.exit')}
+            <div className="hidden items-center gap-1.5 text-xs text-muted-foreground lg:flex">
+              <Kbd>←</Kbd>
+              <Kbd>→</Kbd>
+              <span>{t("presentationView.navigate")}</span>
+              <span aria-hidden="true">·</span>
+              <Kbd>Esc</Kbd>
+              <span>{t("presentationView.exit")}</span>
             </div>
           )}
         </div>
       </header>
 
-      {/* ── Slide panel thumbnails dropdown ── */}
+      {/* ── Slide thumbnails dropdown ── */}
       {isThumbsOpen && (
-        <div className={cn(
-          "fixed top-16 left-1/2 -translate-x-1/2 z-50 border rounded-2xl p-4 shadow-2xl max-w-sm w-full mx-4",
-          thumbsPanel
-        )}>
-          <div className="flex flex-wrap gap-2 justify-center">
+        <div className="fixed top-16 left-1/2 z-50 mx-4 w-full max-w-sm -translate-x-1/2 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl">
+          <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
             {slides.map((s, i) => (
-              <button
+              <Button
                 key={i}
-                onClick={() => { setCurrentIndex(i); setIsThumbsOpen(false); }}
-                className={cn(
-                  "flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-left transition-all w-full",
-                  i === currentIndex
-                    ? "bg-primary text-white font-bold"
-                    : thumbItem
-                )}
+                type="button"
+                variant={i === currentIndex ? "default" : "ghost"}
+                size="sm"
+                onClick={() => {
+                  setCurrentIndex(i);
+                  setIsThumbsOpen(false);
+                }}
+                className="w-full justify-start gap-2 text-left text-xs"
               >
-                <span className="text-[10px] font-mono w-5 text-center opacity-60">{i + 1}</span>
-                <span className="truncate">{s.heading || t('presentationView.coverSlide')}</span>
-              </button>
+                <span className="w-5 text-center font-mono text-[10px] opacity-70 tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="truncate">{s.heading || t("presentationView.coverSlide")}</span>
+              </Button>
             ))}
           </div>
         </div>
       )}
 
       {/* ── Main Slide Content ── */}
-      <main
-        className="flex-1 flex flex-col items-center justify-center px-8 py-24 md:px-16 relative overflow-y-auto"
-      >
+      <main className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-24 md:px-16">
         <div
           key={currentIndex}
           data-testid="presentation-content-viewport"
@@ -311,13 +279,13 @@ export function PresentationView() {
           {/* Non-cover slide heading */}
           {!slide.isCover && slide.heading && (
             <div className="mb-8">
-              <div className="inline-flex items-center gap-3 mb-4">
-                <div className="w-8 h-0.5 bg-primary rounded-full" />
-                <span className="text-primary text-sm font-bold uppercase tracking-widest">
+              <div className="mb-4 inline-flex items-center gap-3">
+                <div className="h-0.5 w-8 rounded-full bg-primary" />
+                <span className="text-sm font-bold tracking-widest text-primary uppercase tabular-nums">
                   {currentIndex + 1} / {slides.length}
                 </span>
               </div>
-              <h2 className={cn("text-4xl md:text-5xl font-black leading-tight tracking-tight", headingText)}>
+              <h2 className="font-heading text-4xl font-black leading-tight tracking-tight text-foreground md:text-5xl">
                 <MarkdownRenderer inline isDark={isDark}>{slide.heading}</MarkdownRenderer>
               </h2>
             </div>
@@ -326,10 +294,10 @@ export function PresentationView() {
           {/* Cover slide */}
           {slide.isCover && (
             <div className="mb-10 text-center">
-              <div className="w-20 h-20 bg-primary/20 border border-primary/30 rounded-3xl flex items-center justify-center mx-auto mb-6">
-                <Icon name="menu_book" className="text-[40px] text-primary" />
+              <div className="mx-auto mb-6 flex size-20 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+                <BookOpen className="size-10" aria-hidden="true" />
               </div>
-              <h1 className={cn("text-5xl md:text-6xl font-black leading-tight tracking-tight mb-2", headingText)}>
+              <h1 className="mb-2 font-heading text-5xl font-black leading-tight tracking-tight text-foreground md:text-6xl">
                 <MarkdownRenderer inline isDark={isDark}>{slide.heading}</MarkdownRenderer>
               </h1>
             </div>
@@ -348,7 +316,7 @@ export function PresentationView() {
           {slide.kind === "quiz" && (
             <div className="space-y-5 pb-20">
               {slide.question.questionMarkdown && (
-                <div className={cn(proseClass, "max-w-none mb-7")}>
+                <div className={cn(proseClass, "mb-7 max-w-none")}>
                   <MarkdownRenderer isDark={isDark} presentationMode>
                     {slide.question.questionMarkdown}
                   </MarkdownRenderer>
@@ -367,51 +335,67 @@ export function PresentationView() {
                       aria-pressed={isSelected}
                       onClick={() => handleSelectOption(optionIndex)}
                       className={cn(
-                        "w-full flex items-center gap-4 rounded-2xl border-2 px-5 py-4 text-left transition-all",
-                        !isRevealed && (isDark
-                          ? "border-white/15 bg-white/5 hover:border-primary hover:bg-primary/10"
-                          : "border-gray-200 bg-white hover:border-primary hover:bg-primary/5"),
+                        "flex w-full items-center gap-4 rounded-xl border-2 px-5 py-4 text-left transition-all",
+                        !isRevealed &&
+                          "border-border bg-card hover:border-primary hover:bg-primary/5",
                         isRevealed && option.isCorrect && "border-success bg-success/10",
-                        isRevealed && isSelected && !option.isCorrect && "border-danger bg-danger/10",
-                        isRevealed && !option.isCorrect && !isSelected && "opacity-50 border-gray-200 dark:border-white/10"
+                        isRevealed && isSelected && !option.isCorrect && "border-destructive bg-destructive/10",
+                        isRevealed && !option.isCorrect && !isSelected && "border-border/60 opacity-50",
                       )}
                     >
-                      <span className={cn(
-                        "flex h-10 w-10 flex-none items-center justify-center rounded-xl font-bold",
-                        isRevealed && option.isCorrect ? "bg-success text-white" :
-                          isRevealed && isSelected ? "bg-danger text-white" :
-                          isDark ? "bg-white/10 text-white" : "bg-gray-100 text-gray-700"
-                      )}>
+                      <span
+                        className={cn(
+                          "flex size-10 flex-none items-center justify-center rounded-lg font-bold",
+                          isRevealed && option.isCorrect
+                            ? "bg-success text-success-foreground"
+                            : isRevealed && isSelected
+                              ? "bg-destructive text-destructive-foreground"
+                              : "bg-muted text-foreground",
+                        )}
+                      >
                         {OPTION_LETTERS[optionIndex] || optionIndex + 1}
                       </span>
-                      <span className={cn("text-lg font-medium", headingText)}>
+                      <span className="text-lg font-medium text-foreground">
                         <MarkdownRenderer inline isDark={isDark}>
                           {option.text}
                         </MarkdownRenderer>
                       </span>
-                      {isRevealed && option.isCorrect && <Icon name="check_circle" className="ml-auto text-success text-[28px]" />}
-                      {isRevealed && isSelected && !option.isCorrect && <Icon name="cancel" className="ml-auto text-danger text-[28px]" />}
+                      {isRevealed && option.isCorrect && (
+                        <CheckCircle2 className="ml-auto size-7 shrink-0 text-success" aria-hidden="true" />
+                      )}
+                      {isRevealed && isSelected && !option.isCorrect && (
+                        <XCircle className="ml-auto size-7 shrink-0 text-destructive" aria-hidden="true" />
+                      )}
                     </button>
                   );
                 })}
               </div>
 
               {currentAnswer && (
-                <div className={cn(
-                  "flex items-center gap-3 rounded-2xl border-2 px-5 py-4 text-lg font-bold",
-                  currentAnswer.isCorrect
-                    ? "border-success/30 bg-success/10 text-success"
-                    : "border-danger/30 bg-danger/10 text-danger"
-                )}>
-                  <Icon name={currentAnswer.isCorrect ? "check_circle" : "cancel"} className="text-[28px]" />
-                  <span className="flex items-center gap-1.5 flex-wrap">
+                <div
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl border-2 px-5 py-4 text-lg font-bold",
+                    currentAnswer.isCorrect
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-destructive/30 bg-destructive/10 text-destructive",
+                  )}
+                >
+                  {currentAnswer.isCorrect ? (
+                    <CheckCircle2 className="size-7 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="size-7 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="flex flex-wrap items-center gap-1.5">
                     {currentAnswer.isCorrect ? (
-                      t('quizView.answeredCorrectly').replace('{{pts}}', String(slide.question.pointValue))
+                      t("quizView.answeredCorrectly").replace(
+                        "{{pts}}",
+                        String(slide.question.pointValue),
+                      )
                     ) : (
                       <>
-                        <span>{t('quizView.answeredWrong')}</span>
+                        <span>{t("quizView.answeredWrong")}</span>
                         <MarkdownRenderer inline isDark={isDark}>
-                          {slide.question.options.find(option => option.isCorrect)?.text || ""}
+                          {slide.question.options.find((option) => option.isCorrect)?.text || ""}
                         </MarkdownRenderer>
                       </>
                     )}
@@ -423,8 +407,8 @@ export function PresentationView() {
 
           {/* Cover: start prompt */}
           {slide.isCover && !slide.body && (
-            <p className={cn("text-center text-lg mt-8 animate-pulse", textMuted)}>
-              {t('presentationView.clickToStart')}
+            <p className="mt-8 text-center text-lg text-muted-foreground">
+              {t("presentationView.clickToStart")}
             </p>
           )}
         </div>
@@ -436,66 +420,68 @@ export function PresentationView() {
           {!isFirst && (
             <button
               type="button"
-              aria-label={t('presentationView.prev')}
+              aria-label={t("presentationView.prev")}
               onClick={goPrev}
               className={cn(
-                "pointer-events-auto absolute left-0 top-12 bottom-0 cursor-w-resize group",
+                "group pointer-events-auto absolute top-12 bottom-0 left-0 cursor-w-resize",
                 "w-[clamp(3rem,4.5vw,4.5rem)]",
-                "bg-transparent border-0 outline-none focus:outline-none"
+                "border-0 bg-transparent outline-none focus:outline-none",
               )}
             >
-              <div className={cn(
-                "absolute left-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-30 transition-opacity duration-300",
-                isDark ? "text-white" : "text-gray-600"
-              )}>
-                <Icon name="chevron_left" className="w-8 h-8" />
+              <div className="absolute top-1/2 left-2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-300 group-hover:opacity-50">
+                <ChevronLeft className="size-8" aria-hidden="true" />
               </div>
             </button>
           )}
           <button
             type="button"
-            aria-label={isLast ? t('presentationView.finish') : t('presentationView.next')}
-            onClick={isLast ? () => navigate('/materials') : goNext}
+            aria-label={isLast ? t("presentationView.finish") : t("presentationView.next")}
+            onClick={isLast ? () => navigate("/materials") : goNext}
             className={cn(
-              "pointer-events-auto absolute right-0 top-12 bottom-0 cursor-e-resize group",
+              "group pointer-events-auto absolute top-12 right-0 bottom-0 cursor-e-resize",
               "w-[clamp(3rem,4.5vw,4.5rem)]",
-              "bg-transparent border-0 outline-none focus:outline-none"
+              "border-0 bg-transparent outline-none focus:outline-none",
             )}
           >
-            <div className={cn(
-              "absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-30 transition-opacity duration-300",
-              isDark ? "text-white" : "text-gray-600"
-            )}>
-              <Icon name={isLast ? "done_all" : "chevron_right"} className="w-8 h-8" />
+            <div className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-300 group-hover:opacity-50">
+              {isLast ? (
+                <CheckCheck className="size-8" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="size-8" aria-hidden="true" />
+              )}
             </div>
           </button>
         </div>
       )}
 
       {slide.kind === "quiz" && (
-        <footer className={cn(
-          "fixed bottom-0 left-0 right-0 z-40 flex items-center justify-between border-t px-6 py-4 backdrop-blur",
-          isDark ? "border-white/10 bg-gray-900/90" : "border-gray-200 bg-white/90"
-        )}>
-          <button
+        <footer className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-between border-t border-border bg-background/90 px-6 py-4 backdrop-blur-md">
+          <Button
             type="button"
+            variant="outline"
             onClick={goPrev}
             disabled={isFirst}
-            className="btn btn-ghost disabled:opacity-30"
           >
-            <Icon name="arrow_back" className="w-5 h-5" />
-            {t('presentationView.prev')}
-          </button>
-          {!currentAnswer && <span className={cn("text-sm", textMuted)}>{t('presentationView.answerToContinue')}</span>}
-          <button
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {t("presentationView.prev")}
+          </Button>
+          {!currentAnswer && (
+            <span className="text-sm text-muted-foreground">
+              {t("presentationView.answerToContinue")}
+            </span>
+          )}
+          <Button
             type="button"
             disabled={!currentAnswer}
-            onClick={isLast ? () => navigate('/materials') : goNext}
-            className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={isLast ? () => navigate("/materials") : goNext}
           >
-            {isLast ? t('presentationView.finish') : t('presentationView.next')}
-            <Icon name={isLast ? "done_all" : "arrow_forward"} className="w-5 h-5" />
-          </button>
+            {isLast ? t("presentationView.finish") : t("presentationView.next")}
+            {isLast ? (
+              <CheckCheck className="size-4" aria-hidden="true" />
+            ) : (
+              <ArrowRight className="size-4" aria-hidden="true" />
+            )}
+          </Button>
         </footer>
       )}
     </div>

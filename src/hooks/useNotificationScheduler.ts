@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/database';
 import { selectScheduleNotificationContent } from '@/lib/notificationPrivacy';
-import { getScheduleOccurrences } from '@/lib/scheduleUtils';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useUiStore } from '@/store/uiStore';
 
@@ -69,93 +68,106 @@ export function useNotificationScheduler() {
   useEffect(() => {
     if (!notificationsEnabled || schedules.length === 0) return;
 
-    const checkSchedulesAndNotify = () => {
-      // Check browser notification permission first
-      if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
-        return;
-      }
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
 
-      const now = new Date();
-      const todayStr = formatLocalIsoDate(now);
+    const startScheduler = async () => {
+      const { getScheduleOccurrences } = await import('@/lib/scheduleUtils');
+      if (cancelled) return;
 
-      schedules.forEach(schedule => {
-        // Skip if reminders are disabled
-        if (!schedule.notificationEarlyMinutes || schedule.notificationEarlyMinutes === 0) return;
+      const checkSchedulesAndNotify = () => {
+        // Check browser notification permission first
+        if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
+          return;
+        }
 
-        const cls = classes.find(c => c.id === schedule.classId);
-        if (!cls) return;
+        const now = new Date();
+        const todayStr = formatLocalIsoDate(now);
 
-        // Verify if the schedule has a session today
-        const occurrences = getScheduleOccurrences(schedule, now);
-        const isScheduledToday = occurrences.some(date => isSameLocalDay(date, now));
-        if (!isScheduledToday) return;
+        schedules.forEach(schedule => {
+          // Skip if reminders are disabled
+          if (!schedule.notificationEarlyMinutes || schedule.notificationEarlyMinutes === 0) return;
 
-        // Calculate early reminder target time
-        const [startHour, startMin] = schedule.startTime.split(':').map(Number);
-        if (isNaN(startHour) || isNaN(startMin)) return;
+          const cls = classes.find(c => c.id === schedule.classId);
+          if (!cls) return;
 
-        const classStartToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour, startMin, 0);
-        const alertTime = new Date(classStartToday.getTime() - schedule.notificationEarlyMinutes * 60 * 1000);
+          // Verify if the schedule has a session today
+          const occurrences = getScheduleOccurrences(schedule, now);
+          const isScheduledToday = occurrences.some(date => isSameLocalDay(date, now));
+          if (!isScheduledToday) return;
 
-        // We only trigger when current time is past alertTime but before class starts
-        if (now >= alertTime && now < classStartToday) {
-          const sessionKey = `notified-${schedule.id}-${todayStr}`;
-          
-          if (!sessionStorage.getItem(sessionKey)) {
-            sessionStorage.setItem(sessionKey, 'true');
-            
-            const subj = subjects?.find(s => s.id === schedule.subjectId);
-            const subjectName = subj ? subj.name : '';
+          // Calculate early reminder target time
+          const [startHour, startMin] = schedule.startTime.split(':').map(Number);
+          if (isNaN(startHour) || isNaN(startMin)) return;
 
-            // Native browser push notification
-            const detailedBody = t(
-              subjectName
-                ? 'scheduling.notificationBody'
-                : 'scheduling.notificationBodyNoSubject',
-              {
-                className: cls.name,
-                subjectName,
-                startTime: schedule.startTime,
-              },
-            );
-            const { title, body } = selectScheduleNotificationContent(
-              showNotificationDetails,
-              {
-                title: t('scheduling.notificationTitlePrivate'),
-                body: t('scheduling.notificationBodyPrivate'),
-              },
-              {
-                title: t('scheduling.notificationTitle'),
-                body: detailedBody,
-              },
-            );
+          const classStartToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour, startMin, 0);
+          const alertTime = new Date(classStartToday.getTime() - schedule.notificationEarlyMinutes * 60 * 1000);
 
-            try {
-              const notification = new Notification(title, {
-                body,
-                tag: `class-${schedule.id}-${todayStr}`,
-                requireInteraction: true
-              });
+          // We only trigger when current time is past alertTime but before class starts
+          if (now >= alertTime && now < classStartToday) {
+            const sessionKey = `notified-${schedule.id}-${todayStr}`;
 
-              notification.onclick = () => {
-                window.focus();
-                navigate(`/classes/${cls.id}`);
-                notification.close();
-              };
-            } catch (err) {
-              console.error('Failed to trigger Notification:', err);
+            if (!sessionStorage.getItem(sessionKey)) {
+              sessionStorage.setItem(sessionKey, 'true');
+
+              const subj = subjects?.find(s => s.id === schedule.subjectId);
+              const subjectName = subj ? subj.name : '';
+
+              // Native browser push notification
+              const detailedBody = t(
+                subjectName
+                  ? 'scheduling.notificationBody'
+                  : 'scheduling.notificationBodyNoSubject',
+                {
+                  className: cls.name,
+                  subjectName,
+                  startTime: schedule.startTime,
+                },
+              );
+              const { title, body } = selectScheduleNotificationContent(
+                showNotificationDetails,
+                {
+                  title: t('scheduling.notificationTitlePrivate'),
+                  body: t('scheduling.notificationBodyPrivate'),
+                },
+                {
+                  title: t('scheduling.notificationTitle'),
+                  body: detailedBody,
+                },
+              );
+
+              try {
+                const notification = new Notification(title, {
+                  body,
+                  tag: `class-${schedule.id}-${todayStr}`,
+                  requireInteraction: true
+                });
+
+                notification.onclick = () => {
+                  window.focus();
+                  navigate(`/classes/${cls.id}`);
+                  notification.close();
+                };
+              } catch (err) {
+                console.error('Failed to trigger Notification:', err);
+              }
             }
           }
-        }
-      });
+        });
+      };
+
+      // Run once on load/update
+      checkSchedulesAndNotify();
+
+      // Check every 30 seconds
+      intervalId = setInterval(checkSchedulesAndNotify, 30000);
     };
 
-    // Run once on load/update
-    checkSchedulesAndNotify();
+    void startScheduler();
 
-    // Check every 30 seconds
-    const intervalId = setInterval(checkSchedulesAndNotify, 30000);
-
-    return () => clearInterval(intervalId);
+    return () => {
+      cancelled = true;
+      if (intervalId !== undefined) clearInterval(intervalId);
+    };
   }, [notificationsEnabled, schedules, classes, subjects, showNotificationDetails, navigate, t]);
 }

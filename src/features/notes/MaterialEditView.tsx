@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import { ArrowLeft, Check, Loader2, PlusCircle, Save } from "lucide-react";
 import { db } from "@/db/database";
 import { createNote, updateNote } from "./api";
 import {
@@ -8,11 +9,12 @@ import {
   type DocumentEditorHandle,
   type DocumentEditorMode,
 } from "@/components/editor/DocumentEditor";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { useIsDark } from "@/hooks/useTheme";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { partitionSubjectsForClasses } from "@/lib/subjectRelations";
 import { useDocumentEditorImageInsert } from "./hooks/useDocumentEditorImageInsert";
@@ -156,48 +158,36 @@ export function MaterialEditView() {
     return () => window.removeEventListener("keydown", handler);
   }, [handleSave, navigate]);
 
-  // ── Theme tokens ─────────────────────────────────────────────────────────────
-  const bg        = isDark ? "bg-gray-950" : "bg-white";
-  const text      = isDark ? "text-white" : "text-gray-900";
-  const textMuted = isDark ? "text-white/40" : "text-gray-400";
-  const border    = isDark ? "border-white/10" : "border-gray-200";
-  const toolbarBg = isDark ? "bg-gray-900 border-white/10" : "bg-gray-50 border-gray-200";
-  const selectBg  = isDark ? "bg-gray-900 border-white/10 text-white" : "bg-white border-gray-200 text-gray-900";
-  const btnGhost  = isDark ? "text-white/60 hover:text-white hover:bg-white/10" : "text-gray-500 hover:text-gray-800 hover:bg-gray-100";
-  const btnSave   = isSaving
-    ? "bg-primary/60 text-white cursor-not-allowed"
-    : "bg-primary hover:bg-primary/90 text-white shadow-sm shadow-primary/30";
-  const statusBg  = isDark ? "bg-gray-900/80 border-white/10" : "bg-gray-50/90 border-gray-100";
-
   const wordCount = countWords(content);
 
   // ── Loading ──────────────────────────────────────────────────────────────────
   if (!initialized) {
     return (
-      <div className={cn("min-h-screen flex items-center justify-center", bg)}>
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <div className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}>
+        <Loader2 className="size-8 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
   }
 
   return (
-    <div className={cn("h-screen flex flex-col overflow-hidden", bg, text)}>
+    <div className={cn("flex h-screen flex-col overflow-hidden bg-background text-foreground", isDark && "dark")}>
 
       {/* ── Header bar (UI Chrome) ── */}
-      <header className={cn("flex-none flex items-center gap-3 px-4 py-2.5 border-b", toolbarBg)}>
+      <header className="flex flex-none items-center gap-3 border-b border-border bg-card px-4 py-2.5">
         {/* Back */}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => navigate("/materials")}
-          className={cn("flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all", btnGhost)}
           title={t("materialsPage.backShortcut")}
           aria-label={t("materialsPage.backShortcut")}
         >
-          <Icon name="arrow_back" className="w-4 h-4" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t("materialsPage.title")}</span>
-        </button>
+        </Button>
 
-        <div className={cn("w-px h-5 flex-none", isDark ? "bg-white/10" : "bg-gray-200")} />
+        <Separator orientation="vertical" className="h-5 flex-none" />
 
         {/* Title input — takes remaining space */}
         <input
@@ -207,12 +197,7 @@ export function MaterialEditView() {
           onChange={(e) => setTitle(e.target.value)}
           placeholder={t("materialsPage.placeholderTitle")}
           aria-label={t("notesPage.labelTitle")}
-          className={cn(
-            "flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 font-semibold text-base",
-            text,
-            "placeholder:font-normal",
-            isDark ? "placeholder:text-white/25" : "placeholder:text-gray-300"
-          )}
+          className="min-w-0 flex-1 border-0 bg-transparent font-heading text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/60 focus:outline-none focus:ring-0"
         />
 
         <input
@@ -227,76 +212,68 @@ export function MaterialEditView() {
         />
 
         {/* Save button */}
-        <button
+        <Button
           type="button"
+          size="sm"
           onClick={handleSave}
           disabled={isSaving}
-          className={cn(
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all flex-none",
-            btnSave
-          )}
           title={t("materialsPage.saveShortcut")}
           aria-label={isSaving ? t("materialsPage.saving") : t("notesPage.btnSave")}
         >
-          <Icon name={isSaving ? "sync" : "save"} className={cn("w-4 h-4", isSaving && "animate-spin")} />
+          {isSaving ? (
+            <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="size-4" aria-hidden="true" />
+          )}
           <span className="hidden sm:inline">
             {isSaving ? t("materialsPage.saving") : t("notesPage.btnSave")}
           </span>
-        </button>
+        </Button>
       </header>
 
       {/* ── Metadata bar ── */}
-      <div className={cn("flex-none flex flex-wrap items-center gap-3 px-4 py-2 border-b", border, isDark ? "bg-gray-900/50" : "bg-gray-50/80")}>
-        <span className={cn("text-xs font-medium flex-none", textMuted)}>
+      <div className="flex flex-none flex-wrap items-center gap-3 border-b border-border bg-muted/40 px-4 py-2">
+        <span className="flex-none text-xs font-medium text-muted-foreground">
           {t("materialsPage.classAccess")}
         </span>
-        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <button
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <Button
             type="button"
+            variant={classIds.length === 0 ? "default" : "outline"}
+            size="xs"
             onClick={() => setClassIds([])}
-            className={cn(
-              "text-xs border rounded-lg px-2.5 py-1 transition-all",
-              classIds.length === 0
-                ? "bg-primary text-white border-primary"
-                : selectBg
-            )}
             title={t("materialsPage.classAccessHint")}
           >
             {t("materialsPage.generalAccess")}
-          </button>
+          </Button>
           {classes?.map((c) => {
             const selected = classIds.includes(c.id);
             return (
-              <button
+              <Button
                 key={c.id}
                 type="button"
+                variant={selected ? "default" : "outline"}
+                size="xs"
                 aria-pressed={selected}
                 onClick={() => setClassIds((current) =>
                   selected ? current.filter((classId) => classId !== c.id) : [...current, c.id]
                 )}
-                className={cn(
-                  "text-xs border rounded-lg px-2.5 py-1 transition-all flex items-center gap-1",
-                  selected ? "bg-primary text-white border-primary" : selectBg
-                )}
               >
-                {selected && <Icon name="check" className="w-3 h-3" />}
+                {selected && <Check className="size-3" aria-hidden="true" />}
                 {c.name}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <span className={cn("text-xs font-medium flex-none", textMuted)}>
+        <span className="flex-none text-xs font-medium text-muted-foreground">
           {t("notesPage.labelSubject")}
         </span>
         <select
           value={subjectId}
           onChange={(e) => setSubjectId(e.target.value)}
           aria-label={t("notesPage.labelSubject")}
-          className={cn(
-            "text-xs border rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary/50 transition-all",
-            selectBg
-          )}
+          className="h-7 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <option value="none">{t("notesPage.noSubject")}</option>
           {availableSubjects.map((s) => (
@@ -321,19 +298,16 @@ export function MaterialEditView() {
       />
 
       {/* ── Status bar ── */}
-      <footer className={cn(
-        "flex-none flex items-center justify-between gap-4 px-4 py-1.5 border-t backdrop-blur-sm",
-        statusBg
-      )}>
+      <footer className="flex flex-none items-center justify-between gap-4 border-t border-border bg-card/90 px-4 py-1.5 backdrop-blur-sm">
         {/* Discoverable Insert (+) hint replacing raw syntax cheat-sheet */}
-        <div className={cn("text-[11px] hidden md:flex items-center gap-1.5", textMuted)}>
-          <Icon name="add_circle" className="w-3.5 h-3.5 opacity-70" />
+        <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
+          <PlusCircle className="size-3.5 opacity-70" aria-hidden="true" />
           <span>{t("documentEditor.insertFooterHint")}</span>
         </div>
 
         {/* Right: shortcuts + word count */}
-        <div className={cn("flex items-center gap-4 text-[10px] ml-auto", textMuted)}>
-          <span className="hidden sm:inline opacity-60">{t("materialsPage.shortcutsHint")}</span>
+        <div className="ml-auto flex items-center gap-4 text-[11px] text-muted-foreground">
+          <span className="hidden opacity-75 sm:inline">{t("materialsPage.shortcutsHint")}</span>
           <span className="font-mono tabular-nums">
             {wordCount.toLocaleString()} {t("materialsPage.words")}
           </span>

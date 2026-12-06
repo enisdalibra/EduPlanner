@@ -108,7 +108,10 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-black/30');
+    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
     unmountDark();
 
     // Explicit isDark={false} overrides dark ThemeProvider (independent presentation theme)
@@ -117,7 +120,10 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={false}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-gray-200/80');
+    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
+      'data-theme',
+      'light',
+    );
     unmountOverrideLight();
 
     // Explicit isDark={true} overrides light ThemeProvider
@@ -126,7 +132,10 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={true}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-black/30');
+    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
     unmountOverrideDark();
   });
 
@@ -158,7 +167,10 @@ describe('MarkdownRenderer', () => {
         </ThemeProvider>,
       );
 
-      expect(screen.getByRole('img', { name: 'System' })).toHaveClass('shadow-gray-200/80');
+      expect(screen.getByRole('img', { name: 'System' }).closest('figure')).toHaveAttribute(
+        'data-theme',
+        'light',
+      );
 
       act(() => {
         prefersDark = true;
@@ -167,7 +179,10 @@ describe('MarkdownRenderer', () => {
         }
       });
 
-      expect(screen.getByRole('img', { name: 'System' })).toHaveClass('shadow-black/30');
+      expect(screen.getByRole('img', { name: 'System' }).closest('figure')).toHaveAttribute(
+        'data-theme',
+        'dark',
+      );
       unmount();
     } finally {
       window.matchMedia = originalMatchMedia;

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { Unlink, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -88,15 +88,13 @@ export function LinkPopover({
                 : t('documentEditor.insertLinkTitle')
             }
             className={cn(
-              'z-[60] w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-2xl border p-4 text-sm shadow-xl outline-none duration-150',
-              isDark
-                ? 'bg-gray-900 border-white/15 text-white'
-                : 'bg-white border-gray-200 text-gray-900',
+              'z-[60] w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-lg border border-border bg-popover p-4 text-sm text-popover-foreground shadow-md outline-none duration-150',
+              isDark && 'dark',
             )}
           >
             <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">
+                <span className="text-xs font-semibold text-foreground">
                   {isEditingExistingLink
                     ? t('documentEditor.editLinkTitle')
                     : t('documentEditor.insertLinkTitle')}
@@ -104,12 +102,11 @@ export function LinkPopover({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
                   onClick={() => onOpenChange(false)}
                   aria-label={t('common.close')}
-                  className="h-6 w-6 rounded-full"
                 >
-                  <Icon name="close" className="w-3.5 h-3.5" aria-hidden="true" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </Button>
               </div>
 
@@ -129,15 +126,10 @@ export function LinkPopover({
                   placeholder={t('documentEditor.linkUrlPlaceholder')}
                   aria-invalid={errorKey ? 'true' : undefined}
                   aria-describedby={errorKey ? errorId : undefined}
-                  className={cn(
-                    'h-9 rounded-xl text-xs',
-                    isDark
-                      ? 'bg-gray-950 border-white/15 text-white placeholder:text-white/30'
-                      : 'bg-white border-gray-200 text-gray-900',
-                  )}
+                  className="h-8 text-xs"
                 />
                 {errorKey && (
-                  <p id={errorId} role="alert" className="text-xs text-danger">
+                  <p id={errorId} role="alert" className="text-xs text-destructive">
                     {t(errorKey)}
                   </p>
                 )}
@@ -154,12 +146,7 @@ export function LinkPopover({
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
                     placeholder={t('documentEditor.linkTextPlaceholder')}
-                    className={cn(
-                      'h-9 rounded-xl text-xs',
-                      isDark
-                        ? 'bg-gray-950 border-white/15 text-white placeholder:text-white/30'
-                        : 'bg-white border-gray-200 text-gray-900',
-                    )}
+                    className="h-8 text-xs"
                   />
                 </div>
               )}
@@ -171,9 +158,9 @@ export function LinkPopover({
                     variant="destructive"
                     size="sm"
                     onClick={handleRemove}
-                    className="rounded-full text-xs"
+                    className="text-xs"
                   >
-                    <Icon name="link_off" className="w-3.5 h-3.5" />
+                    <Unlink className="size-3.5" aria-hidden="true" />
                     {t('documentEditor.removeLink')}
                   </Button>
                 ) : (
@@ -186,11 +173,11 @@ export function LinkPopover({
                     variant="ghost"
                     size="sm"
                     onClick={() => onOpenChange(false)}
-                    className="rounded-full text-xs"
+                    className="text-xs"
                   >
                     {t('common.cancel')}
                   </Button>
-                  <Button type="submit" size="sm" className="rounded-full text-xs">
+                  <Button type="submit" size="sm" className="text-xs">
                     {t('documentEditor.applyLink')}
                   </Button>
                 </div>
