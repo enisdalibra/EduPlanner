@@ -35,7 +35,7 @@ Saat memulai sesi baru tanpa nomor tiket eksplisit, pilih tiket paling atas bers
 | `ENI-184` | Redesign Assessment Flows: Attendance & Gradebook | Done | `ENI-181` |
 | `ENI-185` | Redesign Notes Hubs, Profile, Settings, & About | Done | `ENI-181` |
 | `ENI-186` | Redesign Full-Screen Views, Hybrid Document Editor, & Mermaid Surfaces | Done | `ENI-180`, `ENI-185` |
-| `ENI-187` | Retire Material Symbols, Purge Legacy CSS Debt, & Rewrite design.md | Todo *(next)* | `ENI-182`, `ENI-183`, `ENI-184`, `ENI-185`, `ENI-186` |
+| `ENI-187` | Retire Material Symbols, Purge Legacy CSS Debt, & Rewrite design.md | Done | `ENI-182`, `ENI-183`, `ENI-184`, `ENI-185`, `ENI-186` |
 
 ## Standard Ticket Workflow
 
