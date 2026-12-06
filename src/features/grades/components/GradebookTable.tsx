@@ -1,18 +1,48 @@
 import React, { useRef, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  AlertCircle,
+  CheckCircle2,
+  MoreVertical,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+
 import { GradeService } from "@/services/GradeService";
 import { INPUT_LIMITS } from "@/lib/validation";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Icon } from "@/components/ui/icon";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface GradebookTableProps {
-  students: {id: string, name: string}[];
+  students: { id: string; name: string }[];
   evaluations: string[];
   gradesMap: Record<string, Record<string, string>>;
+  kkm: number;
   t: (key: string, variables?: Record<string, string | number>) => string;
   onScoreChange: (studentId: string, evalName: string, val: string) => void;
   onScoreBlur: (studentId: string, evalName: string, val: string) => void;
@@ -21,14 +51,20 @@ interface GradebookTableProps {
   onDeleteEval: (name: string) => void;
 }
 
-export function GradebookTable({ 
-  students, evaluations, gradesMap, t, 
-  onScoreChange, onScoreBlur, onScoreFocus,
-  onRenameEval, onDeleteEval 
+export function GradebookTable({
+  students,
+  evaluations,
+  gradesMap,
+  kkm,
+  t,
+  onScoreChange,
+  onScoreBlur,
+  onScoreFocus,
+  onRenameEval,
+  onDeleteEval,
 }: GradebookTableProps) {
   const parentRef = useRef<HTMLDivElement>(null);
-  
-  // States for rename dialog
+
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [evalToRename, setEvalToRename] = useState("");
   const [newName, setNewName] = useState("");
@@ -37,7 +73,7 @@ export function GradebookTable({
   const rowVirtualizer = useVirtualizer({
     count: students.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 49, // Approx height of a row
+    estimateSize: () => 56,
     overscan: 5,
   });
 
@@ -61,9 +97,11 @@ export function GradebookTable({
 
   const navigateCell = (r: number, c: number) => {
     if (r < 0 || r >= students.length || c < 0 || c >= evaluations.length) return;
-    rowVirtualizer.scrollToIndex(r, { align: 'auto' });
+    rowVirtualizer.scrollToIndex(r, { align: "auto" });
     setTimeout(() => {
-      const nextInput = document.querySelector(`input[data-rowindex="${r}"][data-colindex="${c}"]`) as HTMLInputElement;
+      const nextInput = document.querySelector(
+        `input[data-rowindex="${r}"][data-colindex="${c}"]`,
+      ) as HTMLInputElement | null;
       if (nextInput) {
         nextInput.focus();
         nextInput.select();
@@ -71,147 +109,254 @@ export function GradebookTable({
     }, 50);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIndex: number, colIndex: number) => {
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    rowIndex: number,
+    colIndex: number,
+  ) => {
     switch (e.key) {
-      case 'ArrowUp':
+      case "ArrowUp":
         e.preventDefault();
         navigateCell(rowIndex - 1, colIndex);
         break;
-      case 'ArrowDown':
-      case 'Enter':
+      case "ArrowDown":
+      case "Enter":
         e.preventDefault();
         navigateCell(rowIndex + 1, colIndex);
         break;
-      case 'Escape':
+      case "Escape":
         e.currentTarget.blur();
         break;
     }
   };
 
   if (students.length === 0) {
-    return <div className="p-10 text-center text-slate-500">{t('gradebookPage.emptyStudents')}</div>;
+    return (
+      <div className="p-10 text-center text-sm text-muted-foreground">
+        {t("gradebookPage.emptyStudents")}
+      </div>
+    );
   }
 
   return (
-    <div ref={parentRef} className="w-full flex-1 overflow-auto border-t border-gray-100 dark:border-gray-700">
-      <div className="text-sm text-left relative flex flex-col w-max min-w-full">
-        {/* Header */}
-        <div className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-30 border-b border-gray-200 dark:border-gray-700 flex items-center shadow-sm h-[49px]">
-          <div className="px-4 py-3 w-16 flex-none text-center font-bold text-gray-500 dark:text-gray-400 sticky left-0 bg-gray-50 dark:bg-gray-900 z-40">
-            {t('gradebookPage.thNo')}
-          </div>
-          <div className="px-4 py-3 w-[200px] flex-none font-bold text-gray-500 dark:text-gray-400 sticky left-16 bg-gray-50 dark:bg-gray-900 z-40 border-r border-gray-200 dark:border-gray-700">
-            {t('gradebookPage.thName')}
-          </div>
-          {evaluations.map(ev => (
-            <div key={ev} className="group relative px-4 py-3 w-[120px] flex-none text-center font-bold text-gray-500 dark:text-gray-400 border-r border-gray-200 dark:border-gray-700 flex items-center justify-center gap-1">
-              <span className="truncate">{ev}</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<button className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-all" />}>
-                   <Icon name="more_vert" className="w-3.5 h-3.5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => {
-                    setEvalToRename(ev);
-                    setNewName(ev);
-                    setIsRenameOpen(true);
-                  }}>
-                    <Icon name="edit" className="w-4 h-4 mr-2" />
-                    {t('gradebookPage.rename')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="text-danger" onClick={() => onDeleteEval(ev)}>
-                    <Icon name="delete" className="w-4 h-4 mr-2" />
-                    {t('gradebookPage.deleteColumn')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ))}
-          {/* Spacer */}
-          <div className="flex-1 min-w-4 bg-gray-50 dark:bg-gray-900" />
-          <div className="px-4 py-3 w-[100px] flex-none text-center font-bold text-gray-500 dark:text-gray-400 border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 sticky right-0 z-40 shadow-[-4px_0_10px_rgba(0,0,0,0.05)]">
-            {t('gradebookPage.average')}
-          </div>
-          <div className="w-4 flex-none bg-gray-50 dark:bg-gray-900"></div>
-        </div>
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <Table
+        containerRef={parentRef}
+        containerClassName="flex-1 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        containerProps={{ tabIndex: 0 }}
+        className="w-max min-w-full border-collapse"
+      >
+        <TableHeader className="sticky top-0 z-20 block w-max min-w-full bg-muted/95 backdrop-blur-xs">
+          <TableRow className="flex h-12 w-full items-center hover:bg-transparent">
+            <TableHead className="sticky left-0 z-30 flex h-full w-14 flex-none items-center justify-center bg-muted px-3 text-center">
+              {t("gradebookPage.thNo")}
+            </TableHead>
+            <TableHead className="sticky left-14 z-30 flex h-full w-[200px] flex-none items-center border-r border-border bg-muted px-4">
+              {t("gradebookPage.thName")}
+            </TableHead>
+            {evaluations.map((ev) => (
+              <TableHead
+                key={ev}
+                className="group relative flex h-full w-[132px] flex-none items-center justify-center gap-1 border-r border-border px-2.5 text-center"
+              >
+                <span className="truncate" title={ev}>
+                  {ev}
+                </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={t("gradebookPage.columnMenuLabel", {
+                          name: ev,
+                        })}
+                        className="shrink-0 text-muted-foreground opacity-75 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                      />
+                    }
+                  >
+                    <MoreVertical className="size-3.5" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setEvalToRename(ev);
+                        setNewName(ev);
+                        setIsRenameOpen(true);
+                      }}
+                    >
+                      <Pencil className="size-4" aria-hidden="true" />
+                      {t("gradebookPage.rename")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => onDeleteEval(ev)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                      {t("gradebookPage.deleteColumn")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TableHead>
+            ))}
+            <TableHead className="min-w-4 flex-1 p-0" aria-hidden="true" />
+            <TableHead className="sticky right-0 z-30 flex h-full w-[176px] flex-none items-center justify-center border-l border-border bg-muted px-3 text-center shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+              {t("gradebookPage.average")}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
 
-        {/* Body */}
-        <div 
-          className="relative w-full"
+        <TableBody
+          className="relative block w-max min-w-full"
           style={{
             height: `${rowVirtualizer.getTotalSize()}px`,
           }}
         >
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
             const student = students[virtualRow.index];
+            const studentGrades = gradesMap[student.id];
+            const average = GradeService.calculateAverageForEvaluations(
+              studentGrades,
+              evaluations,
+            );
+            const meetsKkm = average !== null && average >= kkm;
+
             return (
-              <div 
-                key={student.id} 
-                className="hover:bg-gray-50/50 dark:hover:bg-gray-900/20 absolute flex items-center bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700/50 w-full"
+              <TableRow
+                key={student.id}
+                className="absolute top-0 left-0 flex w-full items-center bg-card"
                 style={{
                   height: `${virtualRow.size}px`,
                   transform: `translateY(${virtualRow.start}px)`,
                 }}
               >
-                <div className="px-4 py-2 w-16 flex-none text-center text-gray-400 font-medium sticky left-0 bg-white dark:bg-gray-800 z-10 truncate">
+                <TableCell className="sticky left-0 z-10 flex h-full w-14 flex-none items-center justify-center bg-card px-3 text-center font-mono text-xs text-muted-foreground tabular-nums">
                   {virtualRow.index + 1}
-                </div>
-                <div className="px-4 py-2 w-[200px] flex-none font-medium text-slate-900 dark:text-white sticky left-16 bg-white dark:bg-gray-800 z-10 border-r border-gray-200 dark:border-gray-700 truncate">
-                  {student.name}
-                </div>
-                {evaluations.map(ev => {
-                  const val = gradesMap[student.id]?.[ev] || "";
+                </TableCell>
+                <TableCell
+                  className="sticky left-14 z-10 flex h-full w-[200px] flex-none items-center truncate border-r border-border bg-card px-4 font-medium text-foreground"
+                  title={student.name}
+                >
+                  <span className="truncate">{student.name}</span>
+                </TableCell>
+                {evaluations.map((ev, colIndex) => {
+                  const val = studentGrades?.[ev] ?? "";
+                  const parsed = val.trim() === "" ? Number.NaN : parseFloat(val);
+                  const isBelowKkm = !Number.isNaN(parsed) && parsed < kkm;
+
                   return (
-                    <div key={ev} className="px-2 py-2 w-[120px] flex-none border-r border-gray-100 dark:border-gray-700">
-                      <Input 
+                    <TableCell
+                      key={ev}
+                      className="flex h-full w-[132px] flex-none items-center justify-center border-r border-border px-2 py-1.5"
+                    >
+                      <Input
                         type="number"
-                        className="h-8 text-center bg-transparent border-transparent hover:border-gray-200 dark:hover:border-gray-600 focus:border-primary rounded-sm font-mono dark:text-white"
+                        min={0}
+                        max={100}
+                        aria-label={t("gradebookPage.scoreInputLabel", {
+                          eval: ev,
+                          name: student.name,
+                        })}
+                        className={cn(
+                          "h-8 border-transparent bg-transparent text-center font-mono text-sm tabular-nums shadow-none hover:border-border focus-visible:border-ring focus-visible:bg-background",
+                          isBelowKkm
+                            ? "font-medium text-destructive"
+                            : "text-foreground",
+                        )}
                         value={val}
-                        onChange={(e) => onScoreChange(student.id, ev, e.target.value)}
-                        onBlur={(e) => onScoreBlur(student.id, ev, e.target.value)}
+                        onChange={(e) =>
+                          onScoreChange(student.id, ev, e.target.value)
+                        }
+                        onBlur={(e) =>
+                          onScoreBlur(student.id, ev, e.target.value)
+                        }
                         onFocus={() => onScoreFocus(student.id, ev, val)}
                         placeholder="-"
                         data-rowindex={virtualRow.index}
-                        data-colindex={evaluations.indexOf(ev)}
-                        onKeyDown={(e) => handleKeyDown(e, virtualRow.index, evaluations.indexOf(ev))}
+                        data-colindex={colIndex}
+                        onKeyDown={(e) =>
+                          handleKeyDown(e, virtualRow.index, colIndex)
+                        }
                       />
-                    </div>
+                    </TableCell>
                   );
                 })}
-                {/* Spacer */}
-                <div className="flex-1 min-w-4 h-full" />
-                <div className="px-4 py-2 w-[100px] flex-none text-center font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 sticky right-0 z-10 shadow-[-4px_0_10px_rgba(0,0,0,0.05)] truncate h-full flex items-center justify-center">
-                  {gradesMap[student.id] ? GradeService.calculateAverage(gradesMap[student.id]).toFixed(1) : "-"}
-                </div>
-                <div className="w-4 flex-none bg-white dark:bg-gray-800 h-full"></div>
-              </div>
+                <TableCell className="h-full min-w-4 flex-1 p-0" aria-hidden="true" />
+                <TableCell className="sticky right-0 z-10 flex h-full w-[176px] flex-none items-center justify-between gap-2 border-l border-border bg-card px-3 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                  {average === null ? (
+                    <>
+                      <span className="font-mono text-sm text-muted-foreground tabular-nums">
+                        -
+                      </span>
+                      <Badge variant="secondary">
+                        {t("gradebookPage.kkmPending")}
+                      </Badge>
+                    </>
+                  ) : meetsKkm ? (
+                    <>
+                      <span className="font-mono text-sm font-semibold text-success tabular-nums">
+                        {average.toFixed(1)}
+                      </span>
+                      <Badge variant="success">
+                        <CheckCircle2 className="size-3" aria-hidden="true" />
+                        {t("gradebookPage.kkmPass")}
+                      </Badge>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-mono text-sm font-semibold text-destructive tabular-nums">
+                        {average.toFixed(1)}
+                      </span>
+                      <Badge variant="destructive">
+                        <AlertCircle className="size-3" aria-hidden="true" />
+                        {t("gradebookPage.kkmFail")}
+                      </Badge>
+                    </>
+                  )}
+                </TableCell>
+              </TableRow>
             );
           })}
-        </div>
-      </div>
+        </TableBody>
+      </Table>
 
-      {/* Rename Dialog */}
       <Dialog open={isRenameOpen} onOpenChange={setIsRenameOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('gradebookPage.renameTitle')}</DialogTitle>
-            <DialogDescription>{t('gradebookPage.renameDesc')}</DialogDescription>
+            <DialogTitle>{t("gradebookPage.renameTitle")}</DialogTitle>
+            <DialogDescription>{t("gradebookPage.renameDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <Label>{t('gradebookPage.evalName')}</Label>
-            <Input 
-              value={newName} 
+          <div className="space-y-2 py-2">
+            <Label htmlFor="rename-eval-input">
+              {t("gradebookPage.evalName")}
+            </Label>
+            <Input
+              id="rename-eval-input"
+              value={newName}
               maxLength={INPUT_LIMITS.entityName}
-              onChange={e => setNewName(e.target.value)} 
-              className="mt-2" 
-              autoFocus 
-              onKeyDown={e => e.key === 'Enter' && void handleRename()}
+              onChange={(e) => setNewName(e.target.value)}
+              autoFocus
+              onKeyDown={(e) => e.key === "Enter" && void handleRename()}
               disabled={isRenaming}
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsRenameOpen(false)} disabled={isRenaming}>{t('common.cancel')}</Button>
-            <Button onClick={() => void handleRename()} disabled={isRenaming}>{t('common.save')}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRenameOpen(false)}
+              disabled={isRenaming}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleRename()}
+              disabled={isRenaming}
+            >
+              {t("common.save")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
