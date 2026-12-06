@@ -63,10 +63,6 @@ describe("release artifact allowlist", () => {
           "Geist font",
           "Geist Mono font",
           "SIL OPEN FONT LICENSE Version 1.1",
-          "Material Symbols Rounded",
-          "Apache License",
-          "Version 2.0, January 2004",
-          "EduPlanner modifies the upstream Material Symbols Rounded font",
         ].join("\n"),
       ),
       write("assets/index-example.js"),
@@ -81,7 +77,7 @@ describe("release artifact allowlist", () => {
 
   it("includes the complete upstream font licenses in the source notice", async () => {
     const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
-    const [notices, geistLicense, geistMonoLicense, materialSymbolsLicense] =
+    const [notices, geistLicense, geistMonoLicense] =
       await Promise.all([
         readFile(
           join(process.cwd(), "public", "THIRD_PARTY_NOTICES.txt"),
@@ -107,16 +103,11 @@ describe("release artifact allowlist", () => {
           ),
           "utf8",
         ),
-        readFile(
-          join(process.cwd(), "node_modules", "material-symbols", "LICENSE"),
-          "utf8",
-        ),
       ]);
     const normalizedNotices = normalize(notices);
 
     expect(normalizedNotices).toContain(normalize(geistLicense));
     expect(normalizedNotices).toContain(normalize(geistMonoLicense));
-    expect(normalizedNotices).toContain(normalize(materialSymbolsLicense));
   });
 
   it.each([

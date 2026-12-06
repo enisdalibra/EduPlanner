@@ -39,10 +39,6 @@ const REQUIRED_NOTICE_MARKERS = [
   "Geist font",
   "Geist Mono font",
   "SIL OPEN FONT LICENSE Version 1.1",
-  "Material Symbols Rounded",
-  "Apache License",
-  "Version 2.0, January 2004",
-  "EduPlanner modifies the upstream Material Symbols Rounded font",
 ];
 const ALLOWED_ROOT_FILES = [
   /^index\.html$/,

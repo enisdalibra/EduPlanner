@@ -91,10 +91,12 @@ if (missing.length) {
   throw new Error(`Offline precache is missing: ${missing.join(', ')}`);
 }
 
-const subsetFonts = [...generatedAssets].filter((file) =>
+const legacyMaterialFonts = [...generatedAssets].filter((file) =>
   /material-symbols-rounded-subset.*\.woff2$/.test(file)
 );
-if (subsetFonts.length !== 1) throw new Error('The subset Material Symbols font is not precached.');
+if (legacyMaterialFonts.length > 0) {
+  throw new Error(`Legacy Material Symbols font must not be emitted: ${legacyMaterialFonts.join(', ')}`);
+}
 
 for (const [pattern, label] of [
   [/geist-latin-wght-normal.*\.woff2$/, 'Geist variable'],

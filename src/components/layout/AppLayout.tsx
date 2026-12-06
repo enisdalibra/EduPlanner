@@ -41,7 +41,7 @@ export function AppLayout() {
             </div>
           </div>
         </SidebarInset>
-        <Toaster position="bottom-right" className="toast" />
+        <Toaster position="bottom-right" />
       </SidebarProvider>
     </TooltipProvider>
   );
