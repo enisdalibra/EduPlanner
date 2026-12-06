@@ -29,6 +29,7 @@ vi.mock("@/hooks/useTranslation", () => ({
 }));
 
 vi.mock("@/features/dashboard/hooks/useDashboardStats", () => ({
+  useDeferredChartReady: () => true,
   useDashboardStats: () => ({
     stats: {
       activeTasks: 0,
