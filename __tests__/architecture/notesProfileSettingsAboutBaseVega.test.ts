@@ -8,6 +8,8 @@ const ENI_185_FILES = [
   "src/features/notes/components/JournalsSection.tsx",
   "src/features/notes/EvaluationsView.tsx",
   "src/features/notes/components/EvaluationsSection.tsx",
+  "src/features/notes/components/NotesHubShared.tsx",
+  "src/features/notes/hooks/useNotesFilter.ts",
   "src/features/profile/ProfileView.tsx",
   "src/features/settings/SettingsView.tsx",
   "src/features/settings/components/RestorePreviewDialog.tsx",
@@ -53,7 +55,7 @@ describe("ENI-185 Notes Hubs, Profile, Settings, & About base-vega architecture"
     }
   });
 
-  it("ensures Notes Hubs use PageHeader, search/filter controls, Badge, and AlertDialog", () => {
+  it("ensures Notes Hubs use PageHeader, shared NotesFilterBar, Badge, and NoteDeleteDialog", () => {
     for (const relPath of [
       "src/features/notes/MaterialsView.tsx",
       "src/features/notes/components/JournalsSection.tsx",
@@ -61,11 +63,18 @@ describe("ENI-185 Notes Hubs, Profile, Settings, & About base-vega architecture"
     ]) {
       const content = readFileSync(path.resolve(relPath), "utf8");
       expect(content, `${relPath} should use PageHeader`).toContain("PageHeader");
-      expect(content, `${relPath} should use AlertDialog`).toContain("AlertDialog");
+      expect(content, `${relPath} should use NoteDeleteDialog`).toContain("NoteDeleteDialog");
+      expect(content, `${relPath} should use NotesFilterBar`).toContain("NotesFilterBar");
       expect(content, `${relPath} should use Badge`).toContain("Badge");
-      expect(content, `${relPath} should use Select`).toContain("Select");
-      expect(content, `${relPath} should use Input`).toContain("Input");
     }
+
+    const shared = readFileSync(
+      path.resolve("src/features/notes/components/NotesHubShared.tsx"),
+      "utf8",
+    );
+    expect(shared).toContain("AlertDialog");
+    expect(shared).toContain("Select");
+    expect(shared).toContain("Input");
   });
 
   it("ensures ProfileView, SettingsView, RestorePreviewDialog, and AboutView use base-vega primitives", () => {

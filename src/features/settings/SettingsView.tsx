@@ -247,7 +247,15 @@ export function SettingsView() {
                 }}
               >
                 <SelectTrigger id="settings-language" className="w-full">
-                  <SelectValue placeholder={t("settings.selectLanguagePlaceholder")} />
+                  <SelectValue>
+                    {(value: string | null) =>
+                      value === "en"
+                        ? "English"
+                        : value === "id"
+                          ? "Bahasa Indonesia"
+                          : t("settings.selectLanguagePlaceholder")
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="id">Bahasa Indonesia</SelectItem>
@@ -270,7 +278,17 @@ export function SettingsView() {
                 }}
               >
                 <SelectTrigger id="settings-theme" className="w-full">
-                  <SelectValue placeholder={t("settings.selectThemePlaceholder")} />
+                  <SelectValue>
+                    {(value: string | null) =>
+                      value === "light"
+                        ? t("settings.themeLight")
+                        : value === "dark"
+                          ? t("settings.themeDark")
+                          : value === "system"
+                            ? t("settings.themeSystem")
+                            : t("settings.selectThemePlaceholder")
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="light">{t("settings.themeLight")}</SelectItem>
@@ -354,7 +372,15 @@ export function SettingsView() {
                   }}
                 >
                   <SelectTrigger id="settings-provider" className="w-full">
-                    <SelectValue placeholder={t("settings.providerLabel")} />
+                    <SelectValue>
+                      {(value: string | null) =>
+                        value === "mock"
+                          ? t("settings.providerMock")
+                          : value === "disconnected"
+                            ? t("settings.providerDisconnected")
+                            : t("settings.providerLabel")
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="disconnected">

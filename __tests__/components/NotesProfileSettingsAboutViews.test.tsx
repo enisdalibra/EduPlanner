@@ -81,6 +81,15 @@ describe("ENI-185 Notes Hubs, Profile, Settings, & About views", () => {
     expect(await screen.findByText("Aljabar Linear")).toBeInTheDocument();
     expect(screen.getByText("Geometri Ruang")).toBeInTheDocument();
 
+    // Filter triggers display localized labels rather than raw sentinel keys
+    expect(screen.getByRole("combobox", { name: "Semua Kelas" })).toHaveTextContent(
+      "Semua Kelas",
+    );
+    expect(screen.getByRole("combobox", { name: "Semua Mapel" })).toHaveTextContent(
+      "Semua Mapel",
+    );
+    expect(screen.queryByText("__all__")).not.toBeInTheDocument();
+
     const searchInput = screen.getByPlaceholderText("Cari judul atau isi catatan...");
     fireEvent.change(searchInput, { target: { value: "Aljabar" } });
 
@@ -197,6 +206,9 @@ describe("ENI-185 Notes Hubs, Profile, Settings, & About views", () => {
 
     expect(screen.getByRole("heading", { name: "Pengaturan & Backup" })).toBeInTheDocument();
     expect(screen.getByText("Detail Disembunyikan")).toBeInTheDocument();
+    expect(screen.getByText("Bahasa Indonesia")).toBeInTheDocument();
+    expect(screen.getByText("Gelap (Dark)")).toBeInTheDocument();
+    expect(screen.getByText("Tidak Terhubung")).toBeInTheDocument();
 
     const privacySwitch = screen.getByRole("switch", { name: "Privasi Notifikasi" });
     fireEvent.click(privacySwitch);

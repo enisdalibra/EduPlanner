@@ -1,39 +1,26 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import {
-  BookOpen,
-  Eye,
-  NotebookPen,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Search,
-  SearchX,
-  Trash2,
-} from "lucide-react";
+import { BookOpen, Eye, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { id as localeId, enUS as localeEn } from "date-fns/locale";
 import { toast } from "sonner";
 
 import { db } from "@/db/database";
 import { deleteNote, getNotes, getNotesByClass } from "../api";
+import { useNotesFilter } from "../hooks/useNotesFilter";
+import {
+  NoteDeleteDialog,
+  NotesFilterBar,
+  NotesFilteredEmptyState,
+  NotesLoadingGrid,
+} from "./NotesHubShared";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
 import { ContentZoomControls } from "@/components/ui/ContentZoomControls";
 import { useContentZoom } from "@/hooks/useContentZoom";
 import { useTranslation } from "@/hooks/useTranslation";
 import { NoteService } from "@/services/NoteService";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,19 +37,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-
-const ALL_FILTER = "__all__";
 
 interface JournalsSectionProps {
   /** When set, scopes displayed journals and new/edited journals strictly to this class. */
@@ -98,10 +74,17 @@ export function JournalsSection({
   const { t, language } = useTranslation();
   const currentLocale = language === "id" ? localeId : localeEn;
 
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedClassId, setSelectedClassId] = useState(ALL_FILTER);
-  const [selectedSubjectId, setSelectedSubjectId] = useState(ALL_FILTER);
+  const {
+    searchQuery,
+    setSearchQuery,
+    selectedClassId,
+    setSelectedClassId,
+    selectedSubjectId,
+    setSelectedSubjectId,
+    hasActiveFilters,
+    resetFilters,
+    filteredNotes,
+  } = useNotesFilter(notes, { scopedClassId: classId });
 
   // View Dialog
   const [isViewOpen, setIsViewOpen] = useState(false);
@@ -113,36 +96,6 @@ export function JournalsSection({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const resolvedScopedClassName = scopedClassName ?? scopedClass?.name ?? "";
-
-  const hasActiveFilters =
-    searchQuery.trim() !== "" ||
-    (!classId && selectedClassId !== ALL_FILTER) ||
-    selectedSubjectId !== ALL_FILTER;
-
-  const resetFilters = () => {
-    setSearchQuery("");
-    setSelectedClassId(ALL_FILTER);
-    setSelectedSubjectId(ALL_FILTER);
-  };
-
-  const filteredNotes = useMemo(() => {
-    if (!notes) return undefined;
-    const query = searchQuery.trim().toLowerCase();
-    return notes.filter((note) => {
-      if (query) {
-        const titleMatch = note.title.toLowerCase().includes(query);
-        const contentMatch = note.content.toLowerCase().includes(query);
-        if (!titleMatch && !contentMatch) return false;
-      }
-      if (!classId && selectedClassId !== ALL_FILTER && note.classId !== selectedClassId) {
-        return false;
-      }
-      if (selectedSubjectId !== ALL_FILTER && note.subjectId !== selectedSubjectId) {
-        return false;
-      }
-      return true;
-    });
-  }, [notes, searchQuery, classId, selectedClassId, selectedSubjectId]);
 
   const openNewEditor = () => {
     if (readOnly) return;
@@ -223,73 +176,19 @@ export function JournalsSection({
       )}
 
       {notes && notes.length > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t("notesPage.searchPlaceholder")}
-              aria-label={t("notesPage.searchPlaceholder")}
-              className="pl-9"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!classId && (
-              <Select
-                value={selectedClassId}
-                onValueChange={(value) => setSelectedClassId(value ?? ALL_FILTER)}
-              >
-                <SelectTrigger
-                  className="w-full sm:w-44"
-                  aria-label={t("notesPage.filterAllClasses")}
-                >
-                  <SelectValue placeholder={t("notesPage.filterAllClasses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_FILTER}>
-                    {t("notesPage.filterAllClasses")}
-                  </SelectItem>
-                  {classes?.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            <Select
-              value={selectedSubjectId}
-              onValueChange={(value) => setSelectedSubjectId(value ?? ALL_FILTER)}
-            >
-              <SelectTrigger
-                className="w-full sm:w-44"
-                aria-label={t("notesPage.filterAllSubjects")}
-              >
-                <SelectValue placeholder={t("notesPage.filterAllSubjects")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_FILTER}>
-                  {t("notesPage.filterAllSubjects")}
-                </SelectItem>
-                {subjects?.map((subj) => (
-                  <SelectItem key={subj.id} value={subj.id}>
-                    {subj.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                {t("notesPage.resetFilters")}
-              </Button>
-            )}
-          </div>
-        </div>
+        <NotesFilterBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedClassId={selectedClassId}
+          onClassChange={setSelectedClassId}
+          selectedSubjectId={selectedSubjectId}
+          onSubjectChange={setSelectedSubjectId}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetFilters}
+          classes={classes}
+          subjects={subjects}
+          hideClassFilter={Boolean(classId)}
+        />
       )}
 
       {/* View Dialog */}
@@ -360,30 +259,7 @@ export function JournalsSection({
       </Dialog>
 
       <div className="w-full">
-        {!notes && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <Card key={i}>
-                <CardHeader>
-                  <Skeleton className="h-5 w-3/4" />
-                  <div className="flex gap-2 pt-2">
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-16" />
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-5/6" />
-                  <Skeleton className="h-4 w-2/3" />
-                </CardContent>
-                <CardFooter className="justify-between">
-                  <Skeleton className="h-7 w-24" />
-                  <Skeleton className="h-7 w-14" />
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        )}
+        {!notes && <NotesLoadingGrid />}
 
         {notes && notes.length === 0 && (
           <Card className="border-dashed py-14 text-center">
@@ -416,23 +292,7 @@ export function JournalsSection({
         )}
 
         {notes && notes.length > 0 && filteredNotes && filteredNotes.length === 0 && (
-          <Card className="border-dashed py-12 text-center">
-            <CardContent className="flex flex-col items-center">
-              <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                <SearchX className="size-6" aria-hidden="true" />
-              </div>
-              <h3 className="font-heading text-base font-semibold tracking-tight text-foreground">
-                {t("notesPage.filterEmptyTitle")}
-              </h3>
-              <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                {t("notesPage.filterEmptyDesc")}
-              </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={resetFilters}>
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                {t("notesPage.resetFilters")}
-              </Button>
-            </CardContent>
-          </Card>
+          <NotesFilteredEmptyState onResetFilters={resetFilters} />
         )}
 
         {filteredNotes && filteredNotes.length > 0 && (
@@ -528,33 +388,14 @@ export function JournalsSection({
         )}
       </div>
 
-      <AlertDialog
+      <NoteDeleteDialog
         open={deletingId !== null}
+        isDeleting={isDeleting}
         onOpenChange={(open) => {
-          if (!open && !isDeleting) setDeletingId(null);
+          if (!open) setDeletingId(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("notesPage.deleteDialogTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("notesPage.deleteDialogDesc")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>
-              {t("notesPage.btnCancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-            >
-              {t("notesPage.deleteDialogConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
