@@ -1,6 +1,8 @@
 import type { SheetData } from "write-excel-file/browser";
 
 export interface GradebookExportLabels {
+  sheetName: string;
+  filePrefix: string;
   no: string;
   studentName: string;
   average: string;
@@ -91,14 +93,18 @@ export class GradeService {
     });
 
     const data: SheetData = [headerRow, ...dataRows];
+    const safePrefix = labels.filePrefix
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
     const safeSlug = `${className}_${subjectName}`
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "");
-    const fileName = `buku_nilai_${safeSlug || "kelas"}.xlsx`;
+    const fileName = `${safePrefix || "gradebook"}${safeSlug ? `_${safeSlug}` : ""}.xlsx`;
 
     await writeXlsxFile(data, {
-      sheet: "Buku Nilai",
+      sheet: labels.sheetName,
       columns: [
         { width: 6 },
         { width: 28 },

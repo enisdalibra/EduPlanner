@@ -103,6 +103,9 @@ export function GradebookView() {
     val: string;
   } | null>(null);
 
+  const activeSubjectId =
+    selectedSubjectId !== "none" ? selectedSubjectId : undefined;
+
   const availableSubjects = useMemo(() => {
     if (!selectedClassId || !subjects || !students) return [];
     const classStudentIds = new Set(students.map((s) => s.id));
@@ -126,10 +129,8 @@ export function GradebookView() {
     setLoadError(false);
     try {
       const classStudents = await getStudentsByClass(selectedClassId);
-      const subjectToUse =
-        selectedSubjectId !== "none" ? selectedSubjectId : undefined;
-      const evals = await getEvaluationsForClass(selectedClassId, subjectToUse);
-      const allGrades = await getGradesByClass(selectedClassId, subjectToUse);
+      const evals = await getEvaluationsForClass(selectedClassId, activeSubjectId);
+      const allGrades = await getGradesByClass(selectedClassId, activeSubjectId);
 
       setStudents(classStudents);
       setEvaluations(evals);
@@ -153,7 +154,7 @@ export function GradebookView() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedClassId, selectedSubjectId]);
+  }, [selectedClassId, activeSubjectId]);
 
   useEffect(() => {
     void loadData();
@@ -242,10 +243,8 @@ export function GradebookView() {
 
     const numScore = parseFloat(val);
     const oldNumScore = parseFloat(oldVal);
-    const subjectToUse =
-      selectedSubjectId !== "none" ? selectedSubjectId : undefined;
 
-    await saveGrade(selectedClassId, studentId, evalName, numScore, subjectToUse);
+    await saveGrade(selectedClassId, studentId, evalName, numScore, activeSubjectId);
 
     useActionHistoryStore.getState().pushAction({
       description: `Ubah nilai ${evalName}`,
@@ -255,7 +254,7 @@ export function GradebookView() {
           studentId,
           evalName,
           oldNumScore,
-          subjectToUse,
+          activeSubjectId,
         );
         setGradesMap((prev) => ({
           ...prev,
@@ -268,7 +267,7 @@ export function GradebookView() {
           studentId,
           evalName,
           numScore,
-          subjectToUse,
+          activeSubjectId,
         );
         setGradesMap((prev) => ({
           ...prev,
@@ -289,10 +288,8 @@ export function GradebookView() {
   };
 
   const handleRenameEval = async (oldName: string, newName: string) => {
-    const subjectToUse =
-      selectedSubjectId !== "none" ? selectedSubjectId : undefined;
     try {
-      await renameEvaluation(selectedClassId, oldName, newName, subjectToUse);
+      await renameEvaluation(selectedClassId, oldName, newName, activeSubjectId);
     } catch (error) {
       console.error("Failed to rename evaluation:", error);
       toast.error(t("gradebookPage.renameError"));
@@ -315,12 +312,12 @@ export function GradebookView() {
     if (!evalToDelete || isDeletingEval) return;
     setIsDeletingEval(true);
     try {
-      const subjectToUse =
-        selectedSubjectId !== "none" ? selectedSubjectId : undefined;
-      await deleteEvaluation(selectedClassId, evalToDelete, subjectToUse);
+      await deleteEvaluation(selectedClassId, evalToDelete, activeSubjectId);
       toast.success(t("gradebookPage.deleteSuccess"));
       setEvalToDelete(null);
       await loadData();
+    } catch {
+      toast.error(t("gradebookPage.deleteError"));
     } finally {
       setIsDeletingEval(false);
     }
@@ -331,12 +328,11 @@ export function GradebookView() {
     setIsExporting(true);
     try {
       const className =
-        classes?.find((cls) => cls.id === selectedClassId)?.name ?? "kelas";
+        classes?.find((cls) => cls.id === selectedClassId)?.name ?? "";
       const subjectName =
         selectedSubjectId === "none"
-          ? "umum"
-          : availableSubjects.find((s) => s.id === selectedSubjectId)?.name ??
-            "mapel";
+          ? ""
+          : availableSubjects.find((s) => s.id === selectedSubjectId)?.name ?? "";
       await GradeService.exportGradebookToExcel({
         className,
         subjectName,
@@ -345,6 +341,8 @@ export function GradebookView() {
         gradesMap,
         kkm,
         labels: {
+          sheetName: t("gradebookPage.exportSheetName"),
+          filePrefix: t("gradebookPage.exportFilePrefix"),
           no: t("gradebookPage.thNo"),
           studentName: t("gradebookPage.thName"),
           average: t("gradebookPage.average"),
@@ -574,73 +572,63 @@ export function GradebookView() {
         <>
           {students.length > 0 && (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Card size="sm">
-                <CardContent className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t("gradebookPage.summaryStudents")}
-                    </p>
-                    <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {summary.totalStudents}
-                    </p>
-                  </div>
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <Users className="size-4" aria-hidden="true" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardContent className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t("gradebookPage.summaryEvaluations")}
-                    </p>
-                    <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {summary.evaluationCount}
-                    </p>
-                  </div>
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <ListChecks className="size-4" aria-hidden="true" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardContent className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t("gradebookPage.summaryAverage")}
-                    </p>
-                    <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {summary.classAverage !== null
-                        ? summary.classAverage.toFixed(1)
-                        : "-"}
-                    </p>
-                  </div>
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <Award className="size-4" aria-hidden="true" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardContent className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t("gradebookPage.summaryPassing")}
-                    </p>
-                    <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                      {summary.gradedStudents > 0
-                        ? `${summary.passingStudents}/${summary.gradedStudents}`
-                        : "-"}
-                    </p>
-                  </div>
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-success">
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
-                  </div>
-                </CardContent>
-              </Card>
+              {[
+                {
+                  key: "students",
+                  label: t("gradebookPage.summaryStudents"),
+                  value: String(summary.totalStudents),
+                  icon: Users,
+                  iconClass: "text-muted-foreground",
+                },
+                {
+                  key: "evaluations",
+                  label: t("gradebookPage.summaryEvaluations"),
+                  value: String(summary.evaluationCount),
+                  icon: ListChecks,
+                  iconClass: "text-muted-foreground",
+                },
+                {
+                  key: "average",
+                  label: t("gradebookPage.summaryAverage"),
+                  value:
+                    summary.classAverage !== null
+                      ? summary.classAverage.toFixed(1)
+                      : "-",
+                  icon: Award,
+                  iconClass: "text-muted-foreground",
+                },
+                {
+                  key: "passing",
+                  label: t("gradebookPage.summaryPassing"),
+                  value:
+                    summary.gradedStudents > 0
+                      ? `${summary.passingStudents}/${summary.gradedStudents}`
+                      : "-",
+                  icon: CheckCircle2,
+                  iconClass: "text-success",
+                },
+              ].map((card) => {
+                const KpiIcon = card.icon;
+                return (
+                  <Card key={card.key} size="sm">
+                    <CardContent className="flex items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {card.label}
+                        </p>
+                        <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                          {card.value}
+                        </p>
+                      </div>
+                      <div
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ${card.iconClass}`}
+                      >
+                        <KpiIcon className="size-4" aria-hidden="true" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
 

@@ -76,7 +76,7 @@ const STATUS_META: Record<
   AttendanceStatus,
   {
     labelKey: string;
-    short: string;
+    shortKey: string;
     icon: typeof CheckCircle2;
     colorVar: string;
     badgeVariant: "success" | "warning" | "secondary" | "destructive";
@@ -85,7 +85,7 @@ const STATUS_META: Record<
 > = {
   hadir: {
     labelKey: "attendancePage.statusPresent",
-    short: "H",
+    shortKey: "attendancePage.shortPresent",
     icon: CheckCircle2,
     colorVar: "var(--success)",
     badgeVariant: "success",
@@ -93,7 +93,7 @@ const STATUS_META: Record<
   },
   sakit: {
     labelKey: "attendancePage.statusSick",
-    short: "S",
+    shortKey: "attendancePage.shortSick",
     icon: Stethoscope,
     colorVar: "var(--warning)",
     badgeVariant: "warning",
@@ -101,7 +101,7 @@ const STATUS_META: Record<
   },
   izin: {
     labelKey: "attendancePage.statusExcused",
-    short: "I",
+    shortKey: "attendancePage.shortExcused",
     icon: FileText,
     colorVar: "var(--muted-foreground)",
     badgeVariant: "secondary",
@@ -109,7 +109,7 @@ const STATUS_META: Record<
   },
   alpa: {
     labelKey: "attendancePage.statusAbsent",
-    short: "A",
+    shortKey: "attendancePage.shortAbsent",
     icon: XCircle,
     colorVar: "var(--destructive)",
     badgeVariant: "destructive",
@@ -197,31 +197,21 @@ export function AttendanceSection({
     [chartData, t],
   );
 
-  const chartConfig = useMemo<ChartConfig>(
-    () => ({
+  const chartConfig = useMemo<ChartConfig>(() => {
+    const config: ChartConfig = {
       value: {
         label: t("attendancePage.chartCountLabel"),
         color: "var(--primary)",
       },
-      hadir: {
-        label: t("attendancePage.statusPresent"),
-        color: "var(--success)",
-      },
-      sakit: {
-        label: t("attendancePage.statusSick"),
-        color: "var(--warning)",
-      },
-      izin: {
-        label: t("attendancePage.statusExcused"),
-        color: "var(--muted-foreground)",
-      },
-      alpa: {
-        label: t("attendancePage.statusAbsent"),
-        color: "var(--destructive)",
-      },
-    }),
-    [t],
-  );
+    };
+    for (const statusKey of STATUS_ORDER) {
+      config[statusKey] = {
+        label: t(STATUS_META[statusKey].labelKey),
+        color: STATUS_META[statusKey].colorVar,
+      };
+    }
+    return config;
+  }, [t]);
 
   const summaryCounts = useMemo(() => {
     const map: Record<AttendanceStatus, number> = {
@@ -410,7 +400,7 @@ export function AttendanceSection({
                             <p className="text-xs font-medium text-muted-foreground">
                               {t(meta.labelKey)}
                             </p>
-                            <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
                               {summaryCounts[statusKey]}
                             </p>
                           </div>
@@ -642,10 +632,10 @@ export function AttendanceSection({
                 >
                   <TableHeader className="bg-muted/30">
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="sticky left-0 z-10 w-14 bg-muted/95 text-center">
+                      <TableHead className="w-14 bg-muted/95 text-center sm:sticky sm:left-0 sm:z-10">
                         {t("attendancePage.thNo")}
                       </TableHead>
-                      <TableHead className="sticky left-14 z-10 min-w-[180px] border-r border-border bg-muted/95">
+                      <TableHead className="min-w-[160px] border-r border-border bg-muted/95 sm:sticky sm:left-14 sm:z-10 sm:min-w-[180px]">
                         {t("attendancePage.thName")}
                       </TableHead>
                       {uniqueDates.map((dStr) => (
@@ -683,24 +673,24 @@ export function AttendanceSection({
                           allClassAttendances?.filter(
                             (a) => a.studentId === student.id,
                           ) || [];
-                        let hadir = 0;
-                        let sakit = 0;
-                        let izin = 0;
-                        let alpa = 0;
-
-                        studentAttendances.forEach((a) => {
-                          if (a.status === "hadir") hadir++;
-                          else if (a.status === "sakit") sakit++;
-                          else if (a.status === "izin") izin++;
-                          else if (a.status === "alpa") alpa++;
-                        });
+                        const counts: Record<AttendanceStatus, number> = {
+                          hadir: 0,
+                          sakit: 0,
+                          izin: 0,
+                          alpa: 0,
+                        };
+                        for (const record of studentAttendances) {
+                          if (record.status in counts) {
+                            counts[record.status] += 1;
+                          }
+                        }
 
                         return (
                           <TableRow key={student.id}>
-                            <TableCell className="sticky left-0 z-10 bg-card text-center font-mono text-xs text-muted-foreground tabular-nums">
+                            <TableCell className="bg-card text-center font-mono text-xs text-muted-foreground tabular-nums sm:sticky sm:left-0 sm:z-10">
                               {idx + 1}
                             </TableCell>
-                            <TableCell className="sticky left-14 z-10 border-r border-border bg-card font-medium text-foreground">
+                            <TableCell className="border-r border-border bg-card font-medium text-foreground sm:sticky sm:left-14 sm:z-10">
                               {student.name}
                             </TableCell>
 
@@ -720,42 +710,23 @@ export function AttendanceSection({
 
                             <TableCell>
                               <div className="flex justify-center gap-1.5">
-                                <Badge
-                                  variant={hadir > 0 ? "success" : "outline"}
-                                  className={cn(
-                                    "font-mono tabular-nums",
-                                    hadir === 0 && "text-muted-foreground opacity-55",
-                                  )}
-                                >
-                                  H: {hadir}
-                                </Badge>
-                                <Badge
-                                  variant={sakit > 0 ? "warning" : "outline"}
-                                  className={cn(
-                                    "font-mono tabular-nums",
-                                    sakit === 0 && "text-muted-foreground opacity-55",
-                                  )}
-                                >
-                                  S: {sakit}
-                                </Badge>
-                                <Badge
-                                  variant={izin > 0 ? "secondary" : "outline"}
-                                  className={cn(
-                                    "font-mono tabular-nums",
-                                    izin === 0 && "text-muted-foreground opacity-55",
-                                  )}
-                                >
-                                  I: {izin}
-                                </Badge>
-                                <Badge
-                                  variant={alpa > 0 ? "destructive" : "outline"}
-                                  className={cn(
-                                    "font-mono tabular-nums",
-                                    alpa === 0 && "text-muted-foreground opacity-55",
-                                  )}
-                                >
-                                  A: {alpa}
-                                </Badge>
+                                {STATUS_ORDER.map((statusKey) => {
+                                  const meta = STATUS_META[statusKey];
+                                  const count = counts[statusKey];
+                                  return (
+                                    <Badge
+                                      key={statusKey}
+                                      variant={count > 0 ? meta.badgeVariant : "outline"}
+                                      title={`${t(meta.labelKey)}: ${count}`}
+                                      className={cn(
+                                        "tabular-nums",
+                                        count === 0 && "text-muted-foreground opacity-55",
+                                      )}
+                                    >
+                                      {t(meta.shortKey)}: {count}
+                                    </Badge>
+                                  );
+                                })}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -854,9 +825,9 @@ function MiniStatusBadge({
       variant={meta.badgeVariant}
       title={fullLabel}
       aria-label={fullLabel}
-      className="h-6 min-w-6 justify-center px-1.5 font-mono text-[11px] font-semibold"
+      className="h-6 min-w-6 justify-center px-1.5 text-[11px] font-semibold"
     >
-      {meta.short}
+      {t(meta.shortKey)}
     </Badge>
   );
 }

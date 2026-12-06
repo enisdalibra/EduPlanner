@@ -69,14 +69,14 @@ describe("ENI-184 Assessment Flows Redesigned Views", () => {
   });
 
   describe("AttendanceView & AttendanceSection", () => {
-    it("renders PageHeader and prompts to select a class when standalone", () => {
+    it("renders PageHeader and prompts to select a class when standalone", async () => {
       const { container } = render(<AttendanceView />);
 
       expect(
-        container.querySelector('[data-slot="page-header"]'),
+        await screen.findByRole("heading", { name: "Presensi" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Presensi" }),
+        container.querySelector('[data-slot="page-header"]'),
       ).toBeInTheDocument();
       expect(
         screen.getByText(/pilih kelas terlebih dahulu/i),
@@ -134,6 +134,7 @@ describe("ENI-184 Assessment Flows Redesigned Views", () => {
           "gradebookPage.kkmPass": "Tuntas",
           "gradebookPage.kkmFail": "Belum Tuntas",
           "gradebookPage.kkmPending": "Belum Dinilai",
+          "gradebookPage.scoreBelowKkmHint": "Di bawah KKM",
           "gradebookPage.columnMenuLabel": "Aksi kolom",
           "gradebookPage.scoreInputLabel": "Nilai",
           "gradebookPage.rename": "Ubah Nama",
@@ -175,6 +176,11 @@ describe("ENI-184 Assessment Flows Redesigned Views", () => {
       expect(screen.getByText("65.0")).toBeInTheDocument();
       expect(screen.getByText("Belum Tuntas")).toBeInTheDocument();
       expect(screen.getByText("Belum Dinilai")).toBeInTheDocument();
+
+      const belowKkmInput = screen.getByDisplayValue("60");
+      const passingInput = screen.getByDisplayValue("80");
+      expect(belowKkmInput).toHaveAttribute("aria-invalid", "true");
+      expect(passingInput).not.toHaveAttribute("aria-invalid", "true");
     });
 
     it("calculates scoped evaluation averages accurately in GradeService", () => {

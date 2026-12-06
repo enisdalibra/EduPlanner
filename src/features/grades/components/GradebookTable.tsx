@@ -148,10 +148,10 @@ export function GradebookTable({
       >
         <TableHeader className="sticky top-0 z-20 block w-max min-w-full bg-muted/95 backdrop-blur-xs">
           <TableRow className="flex h-12 w-full items-center hover:bg-transparent">
-            <TableHead className="sticky left-0 z-30 flex h-full w-14 flex-none items-center justify-center bg-muted px-3 text-center">
+            <TableHead className="flex h-full w-14 flex-none items-center justify-center bg-muted px-3 text-center md:sticky md:left-0 md:z-10">
               {t("gradebookPage.thNo")}
             </TableHead>
-            <TableHead className="sticky left-14 z-30 flex h-full w-[200px] flex-none items-center border-r border-border bg-muted px-4">
+            <TableHead className="flex h-full w-[200px] flex-none items-center border-r border-border bg-muted px-4 md:sticky md:left-14 md:z-10">
               {t("gradebookPage.thName")}
             </TableHead>
             {evaluations.map((ev) => (
@@ -201,7 +201,7 @@ export function GradebookTable({
               </TableHead>
             ))}
             <TableHead className="min-w-4 flex-1 p-0" aria-hidden="true" />
-            <TableHead className="sticky right-0 z-30 flex h-full w-[176px] flex-none items-center justify-center border-l border-border bg-muted px-3 text-center shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+            <TableHead className="flex h-full w-[176px] flex-none items-center justify-center border-l border-border bg-muted px-3 text-center md:sticky md:right-0 md:z-10 md:shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
               {t("gradebookPage.average")}
             </TableHead>
           </TableRow>
@@ -231,11 +231,11 @@ export function GradebookTable({
                   transform: `translateY(${virtualRow.start}px)`,
                 }}
               >
-                <TableCell className="sticky left-0 z-10 flex h-full w-14 flex-none items-center justify-center bg-card px-3 text-center font-mono text-xs text-muted-foreground tabular-nums">
+                <TableCell className="flex h-full w-14 flex-none items-center justify-center bg-card px-3 text-center font-mono text-xs text-muted-foreground tabular-nums md:sticky md:left-0 md:z-10">
                   {virtualRow.index + 1}
                 </TableCell>
                 <TableCell
-                  className="sticky left-14 z-10 flex h-full w-[200px] flex-none items-center truncate border-r border-border bg-card px-4 font-medium text-foreground"
+                  className="flex h-full w-[200px] flex-none items-center truncate border-r border-border bg-card px-4 font-medium text-foreground md:sticky md:left-14 md:z-10"
                   title={student.name}
                 >
                   <span className="truncate">{student.name}</span>
@@ -250,43 +250,64 @@ export function GradebookTable({
                       key={ev}
                       className="flex h-full w-[132px] flex-none items-center justify-center border-r border-border px-2 py-1.5"
                     >
-                      <Input
-                        type="number"
-                        min={0}
-                        max={100}
-                        aria-label={t("gradebookPage.scoreInputLabel", {
-                          eval: ev,
-                          name: student.name,
-                        })}
-                        className={cn(
-                          "h-8 border-transparent bg-transparent text-center font-mono text-sm tabular-nums shadow-none hover:border-border focus-visible:border-ring focus-visible:bg-background",
-                          isBelowKkm
-                            ? "font-medium text-destructive"
-                            : "text-foreground",
+                      <div className="relative flex w-full items-center">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          aria-invalid={isBelowKkm || undefined}
+                          title={
+                            isBelowKkm
+                              ? t("gradebookPage.scoreBelowKkmHint")
+                              : undefined
+                          }
+                          aria-label={
+                            isBelowKkm
+                              ? `${t("gradebookPage.scoreInputLabel", {
+                                  eval: ev,
+                                  name: student.name,
+                                })} (${t("gradebookPage.scoreBelowKkmHint")})`
+                              : t("gradebookPage.scoreInputLabel", {
+                                  eval: ev,
+                                  name: student.name,
+                                })
+                          }
+                          className={cn(
+                            "h-8 border-transparent bg-transparent text-center font-mono text-sm tabular-nums shadow-none hover:border-border focus-visible:border-ring focus-visible:bg-background",
+                            isBelowKkm
+                              ? "pr-7 font-medium text-destructive"
+                              : "text-foreground",
+                          )}
+                          value={val}
+                          onChange={(e) =>
+                            onScoreChange(student.id, ev, e.target.value)
+                          }
+                          onBlur={(e) =>
+                            onScoreBlur(student.id, ev, e.target.value)
+                          }
+                          onFocus={() => onScoreFocus(student.id, ev, val)}
+                          placeholder="-"
+                          data-rowindex={virtualRow.index}
+                          data-colindex={colIndex}
+                          onKeyDown={(e) =>
+                            handleKeyDown(e, virtualRow.index, colIndex)
+                          }
+                        />
+                        {isBelowKkm && (
+                          <AlertCircle
+                            className="pointer-events-none absolute right-2 size-3.5 text-destructive"
+                            aria-hidden="true"
+                          />
                         )}
-                        value={val}
-                        onChange={(e) =>
-                          onScoreChange(student.id, ev, e.target.value)
-                        }
-                        onBlur={(e) =>
-                          onScoreBlur(student.id, ev, e.target.value)
-                        }
-                        onFocus={() => onScoreFocus(student.id, ev, val)}
-                        placeholder="-"
-                        data-rowindex={virtualRow.index}
-                        data-colindex={colIndex}
-                        onKeyDown={(e) =>
-                          handleKeyDown(e, virtualRow.index, colIndex)
-                        }
-                      />
+                      </div>
                     </TableCell>
                   );
                 })}
                 <TableCell className="h-full min-w-4 flex-1 p-0" aria-hidden="true" />
-                <TableCell className="sticky right-0 z-10 flex h-full w-[176px] flex-none items-center justify-between gap-2 border-l border-border bg-card px-3 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
+                <TableCell className="flex h-full w-[176px] flex-none items-center justify-between gap-2 border-l border-border bg-card px-3 md:sticky md:right-0 md:z-10 md:shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                   {average === null ? (
                     <>
-                      <span className="font-mono text-sm text-muted-foreground tabular-nums">
+                      <span className="text-sm text-muted-foreground tabular-nums">
                         -
                       </span>
                       <Badge variant="secondary">
@@ -295,7 +316,7 @@ export function GradebookTable({
                     </>
                   ) : meetsKkm ? (
                     <>
-                      <span className="font-mono text-sm font-semibold text-success tabular-nums">
+                      <span className="text-sm font-semibold text-success tabular-nums">
                         {average.toFixed(1)}
                       </span>
                       <Badge variant="success">
@@ -305,7 +326,7 @@ export function GradebookTable({
                     </>
                   ) : (
                     <>
-                      <span className="font-mono text-sm font-semibold text-destructive tabular-nums">
+                      <span className="text-sm font-semibold text-destructive tabular-nums">
                         {average.toFixed(1)}
                       </span>
                       <Badge variant="destructive">

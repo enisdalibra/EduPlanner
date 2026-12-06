@@ -92,7 +92,10 @@ describe("ENI-184 Assessment Flows (Attendance & Gradebook) base-vega architectu
     expect(content).toContain("TableHead");
     expect(content).toContain("TableCell");
     expect(content).toContain("sticky top-0");
+    expect(content).toContain("md:sticky");
+    expect(content).not.toContain("z-30");
     expect(content).toContain("tabular-nums");
+    expect(content).toContain("aria-invalid");
     expect(content).toContain('variant="success"');
     expect(content).toContain('variant="destructive"');
   });
