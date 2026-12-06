@@ -35,6 +35,7 @@ export function ContentZoomControls({
           ? 'bg-card/85 shadow-xs backdrop-blur-md'
           : 'bg-muted/80',
         isDark === true && 'dark',
+        isDark === false && 'light',
         className,
       )}
     >

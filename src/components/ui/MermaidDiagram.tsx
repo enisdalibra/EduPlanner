@@ -192,7 +192,7 @@ export function MermaidDiagram({
         data-mermaid-state="error"
         className={cn(
           'not-prose my-4 rounded-xl border border-warning/35 bg-warning/10 p-4 text-left text-foreground shadow-xs',
-          isDark && 'dark',
+          isDark ? 'dark' : 'light',
         )}
       >
         <div className="flex items-start gap-3">
@@ -237,7 +237,7 @@ export function MermaidDiagram({
         data-mermaid-state="loading"
         className={cn(
           'not-prose my-4 flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-8 text-xs font-medium text-muted-foreground',
-          isDark && 'dark',
+          isDark ? 'dark' : 'light',
         )}
       >
         <span>{t('mermaid.loading')}</span>
@@ -256,7 +256,7 @@ export function MermaidDiagram({
         data-mermaid-state={state.isRendering ? 'updating' : 'rendered'}
         className={cn(
           'not-prose mermaid-diagram relative my-4 overflow-x-auto rounded-xl border border-border bg-card p-4 shadow-xs transition-opacity duration-150',
-          isDark && 'dark',
+          isDark ? 'dark' : 'light',
           presentationMode && 'mermaid-diagram--presentation max-h-[55vh] overflow-y-auto',
           state.isRendering && 'opacity-80',
         )}

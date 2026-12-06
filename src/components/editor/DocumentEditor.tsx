@@ -48,7 +48,7 @@ export type DocumentEditorMode = 'visual' | 'markdown' | 'preview';
 export function getStickyChromeBarClass(isDark: boolean): string {
   return cn(
     'flex flex-nowrap items-center justify-between gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur-sm sm:px-4',
-    isDark && 'dark',
+    isDark ? 'dark' : 'light',
   );
 }
 
@@ -433,7 +433,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         data-dragging-image={isDraggingImage ? 'true' : undefined}
         className={cn(
           'relative flex flex-col flex-1 min-h-0 transition-colors',
-          isDark && 'dark',
+          isDark ? 'dark' : 'light',
           isDraggingImage && 'ring-2 ring-inset ring-primary bg-primary/5',
           className,
         )}

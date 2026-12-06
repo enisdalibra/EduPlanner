@@ -89,7 +89,7 @@ export function LinkPopover({
             }
             className={cn(
               'z-[60] w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-lg border border-border bg-popover p-4 text-sm text-popover-foreground shadow-md outline-none duration-150',
-              isDark && 'dark',
+              isDark ? 'dark' : 'light',
             )}
           >
             <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>

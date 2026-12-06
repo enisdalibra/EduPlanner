@@ -60,7 +60,7 @@ export function MermaidCopyButton({
       title={label}
       className={cn(
         size === 'sm' ? 'h-7 gap-1 px-2 text-xs' : 'h-8 gap-1.5 px-2.5 text-xs',
-        isDark && 'dark',
+        isDark ? 'dark' : 'light',
         toneClass,
       )}
     >
@@ -301,7 +301,7 @@ export function MermaidLightbox({
       onPointerUp={handleDialogPointerUp}
       className={cn(
         'mermaid-lightbox m-auto h-[88vh] w-[94vw] max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl outline-none open:flex',
-        isDark && 'dark',
+        isDark ? 'dark' : 'light',
       )}
     >
       {/* Top Toolbar */}

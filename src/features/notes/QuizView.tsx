@@ -31,6 +31,18 @@ type AnswerState = {
   isCorrect: boolean;
 };
 
+function calculateQuizScore(
+  questions: QuizQuestion[],
+  answers: Record<number, AnswerState>,
+): number {
+  return Math.round(
+    Object.entries(answers).reduce(
+      (sum, [idx, ans]) => (ans.isCorrect ? sum + questions[Number(idx)].pointValue : sum),
+      0,
+    ),
+  );
+}
+
 // ─── Option Button ──────────────────────────────────────────────────────────────
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -111,12 +123,7 @@ function ResultsScreen({ questions, answers, onReview, onBack, t }: ResultsScree
   const totalAnswered = Object.keys(answers).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect).length;
   const wrongCount = totalAnswered - correctCount;
-  const totalScore = Math.round(
-    Object.entries(answers).reduce((sum, [idx, ans]) => {
-      if (ans.isCorrect) return sum + questions[Number(idx)].pointValue;
-      return sum;
-    }, 0),
-  );
+  const totalScore = calculateQuizScore(questions, answers);
 
   const grade =
     totalScore >= 90
@@ -366,12 +373,7 @@ export function QuizView() {
   const isLastQuestion = currentIndex === questions.length - 1;
   const canFinish = answeredCount === questions.length;
   const progressPercent = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
-  const currentScore = Math.round(
-    Object.entries(answers).reduce(
-      (sum, [idx, ans]) => (ans.isCorrect ? sum + questions[Number(idx)].pointValue : sum),
-      0,
-    ),
-  );
+  const currentScore = calculateQuizScore(questions, answers);
 
   return (
     <div className="relative flex min-h-screen select-none flex-col overflow-x-hidden bg-background text-foreground">

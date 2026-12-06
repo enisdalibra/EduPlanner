@@ -223,7 +223,7 @@ export function MarkdownImage({
     <figure
       style={figureStyle}
       data-theme={isDark ? 'dark' : 'light'}
-      className={cn("not-prose my-4", isDark && "dark")}
+      className={cn("not-prose my-4", isDark ? "dark" : "light")}
     >
       {sourcePolicy === 'blocked' ? (
         <div className={cn(

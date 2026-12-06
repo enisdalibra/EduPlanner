@@ -108,10 +108,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
-      'data-theme',
-      'dark',
-    );
+    const darkFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(darkFigure).toHaveAttribute('data-theme', 'dark');
+    expect(darkFigure).toHaveClass('dark');
     unmountDark();
 
     // Explicit isDark={false} overrides dark ThemeProvider (independent presentation theme)
@@ -120,10 +119,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={false}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
-      'data-theme',
-      'light',
-    );
+    const lightOverrideFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(lightOverrideFigure).toHaveAttribute('data-theme', 'light');
+    expect(lightOverrideFigure).toHaveClass('light');
     unmountOverrideLight();
 
     // Explicit isDark={true} overrides light ThemeProvider
@@ -132,10 +130,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={true}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' }).closest('figure')).toHaveAttribute(
-      'data-theme',
-      'dark',
-    );
+    const darkOverrideFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(darkOverrideFigure).toHaveAttribute('data-theme', 'dark');
+    expect(darkOverrideFigure).toHaveClass('dark');
     unmountOverrideDark();
   });
 

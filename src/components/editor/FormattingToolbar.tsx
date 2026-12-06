@@ -706,7 +706,7 @@ export function TableControlsBar({
       aria-label={t('documentEditor.tableControlsLabel')}
       className={cn(
         'flex items-center gap-1.5 overflow-x-auto border-b border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground sm:px-4',
-        isDark && 'dark',
+        isDark ? 'dark' : 'light',
       )}
     >
       <span className="mr-1 inline-flex flex-none items-center gap-1 font-semibold text-foreground">
