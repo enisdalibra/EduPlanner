@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Icon } from '@/components/ui/icon';
+import { FilePenLine, ImagePlus, Loader2 } from 'lucide-react';
 import { MarkdownRenderer } from '@/components/ui/MarkdownRenderer';
 import { useIsDark } from '@/hooks/useTheme';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -47,10 +47,8 @@ export type DocumentEditorMode = 'visual' | 'markdown' | 'preview';
 
 export function getStickyChromeBarClass(isDark: boolean): string {
   return cn(
-    'flex flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b backdrop-blur-sm',
-    isDark
-      ? 'bg-gray-900/95 border-white/10'
-      : 'bg-gray-50/95 border-gray-200',
+    'flex flex-nowrap items-center justify-between gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur-sm sm:px-4',
+    isDark ? 'dark' : 'light',
   );
 }
 
@@ -369,22 +367,11 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
       [disabled, onPasteImageFiles],
     );
 
-    const tabActive = isDark
-      ? 'bg-white/12 text-white shadow-sm'
-      : 'bg-white text-primary shadow-sm';
-    const tabInactive = isDark
-      ? 'text-white/50 hover:text-white/80'
-      : 'text-gray-500 hover:text-gray-800';
-    const textMuted = isDark ? 'text-white/40' : 'text-gray-400';
-
     const modeSwitcher = (
       <div
         role="tablist"
         aria-label={t('documentEditor.modeSwitcherLabel')}
-        className={cn(
-          'inline-flex rounded-full p-0.5 gap-0.5 flex-none',
-          isDark ? 'bg-white/5 border border-white/10' : 'bg-gray-200/70',
-        )}
+        className="inline-flex flex-none gap-0.5 rounded-lg border border-border/60 bg-muted p-0.5"
       >
         {MODES.map((m) => {
           const selected = activeMode === m;
@@ -402,8 +389,10 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
               aria-selected={selected}
               onClick={() => setMode(m)}
               className={cn(
-                'px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-                selected ? tabActive : tabInactive,
+                'rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-3',
+                selected
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {label}
@@ -416,7 +405,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
     const visualFallback = (
       <div className="flex flex-col flex-1 min-h-0">
         <div className={cn('sticky top-0 z-10', getStickyChromeBarClass(isDark))}>
-          <span className={cn('text-xs font-medium truncate', textMuted)}>
+          <span className="truncate text-xs font-medium text-muted-foreground">
             {t('documentEditor.loadingEditor')}
           </span>
           {modeSwitcher}
@@ -424,13 +413,10 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         <div
           role="status"
           aria-live="polite"
-          className={cn(
-            'flex-1 flex items-center justify-center py-16 text-sm',
-            textMuted,
-          )}
+          className="flex flex-1 items-center justify-center py-16 text-sm text-muted-foreground"
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full motion-safe:animate-spin" />
+            <Loader2 className="size-4 text-primary motion-safe:animate-spin" aria-hidden="true" />
             <span>{t('documentEditor.loadingEditor')}</span>
           </div>
         </div>
@@ -447,6 +433,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
         data-dragging-image={isDraggingImage ? 'true' : undefined}
         className={cn(
           'relative flex flex-col flex-1 min-h-0 transition-colors',
+          isDark ? 'dark' : 'light',
           isDraggingImage && 'ring-2 ring-inset ring-primary bg-primary/5',
           className,
         )}
@@ -488,7 +475,7 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
                   onLinkPopoverOpenChange={handleMarkdownLinkPopoverOpenChange}
                 />
               ) : (
-                <span className={cn('text-xs font-medium truncate', textMuted)}>
+                <span className="truncate text-xs font-medium text-muted-foreground">
                   {t('documentEditor.previewHint')}
                 </span>
               )}
@@ -518,11 +505,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
                     placeholder={placeholder}
                     aria-label={t('documentEditor.markdownEditorLabel')}
                     className={cn(
-                      'flex-1 w-full resize-none border-0 outline-none focus:outline-none focus:ring-0 font-mono text-sm leading-relaxed bg-transparent',
+                      'flex-1 w-full resize-none border-0 bg-transparent font-mono text-sm leading-relaxed text-foreground caret-primary outline-none placeholder:text-muted-foreground/60 focus:outline-none focus:ring-0',
                       minHeightClassName,
-                      isDark
-                        ? 'text-white/90 placeholder:text-white/25 caret-primary'
-                        : 'text-gray-800 placeholder:text-gray-400 caret-primary',
                     )}
                     spellCheck={false}
                     autoFocus={autoFocus}
@@ -537,8 +521,8 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
                     <MarkdownRenderer isDark={isDark}>{value}</MarkdownRenderer>
                   </div>
                 ) : (
-                  <div className={cn('text-center py-24 text-sm', textMuted)}>
-                    <Icon name="edit_note" className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                  <div className="py-24 text-center text-sm text-muted-foreground">
+                    <FilePenLine className="mx-auto mb-4 size-10 opacity-30" aria-hidden="true" />
                     <p>{t('notesPage.previewEmpty')}</p>
                   </div>
                 )}
@@ -551,14 +535,9 @@ export const DocumentEditor = forwardRef<DocumentEditorHandle, DocumentEditorPro
           <div
             role="status"
             aria-live="polite"
-            className={cn(
-              'pointer-events-none absolute inset-x-6 bottom-6 z-10 flex items-center justify-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-xs font-medium shadow-sm backdrop-blur-sm',
-              isDark
-                ? 'bg-gray-900/95 text-primary'
-                : 'bg-white/95 text-primary',
-            )}
+            className="pointer-events-none absolute inset-x-6 bottom-6 z-10 flex items-center justify-center gap-2 rounded-lg border border-primary/30 bg-card/95 px-4 py-2 text-xs font-medium text-primary shadow-sm backdrop-blur-sm"
           >
-            <Icon name="add_photo_alternate" className="w-4 h-4" />
+            <ImagePlus className="size-4" aria-hidden="true" />
             <span>{t('notesPage.dropImageHint')}</span>
           </div>
         )}

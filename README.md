@@ -269,7 +269,7 @@ The current Dexie database contains:
 - TanStack React Virtual
 - React Markdown, remark-gfm, remark-math, and KaTeX for LaTeX rendering
 - Recharts and date-fns
-- Self-hosted, build-time-subset Material Symbols Rounded icons
+- Tree-shaken Lucide SVG icons (`lucide-react`) and locally bundled Geist / Geist Mono variable fonts
 - `read-excel-file` and `write-excel-file` for `.xlsx` roster files
 - Vitest, Testing Library, and jsdom
 
@@ -306,7 +306,7 @@ and transfer guidance, shared-device risks, and privacy-safe security reporting.
 
 ## Performance budgets
 
-Production builds regenerate a Material Symbols subset, lazy-load the Excel reader/writer
+Production builds lazy-load the Excel reader/writer, Document Editor visual engine,
 and Mermaid diagram renderer only when their features are used, and enforce these limits:
 
 - initial JavaScript: 750 KiB uncompressed;
@@ -346,7 +346,6 @@ in the [Changelog](CHANGELOG.md).
 EduPlanner Local is available under the [MIT License](LICENSE).
 
 Bundled fonts remain under their respective upstream licenses. The complete
-copyright notices, SIL Open Font License 1.1 for Inter, Apache License 2.0 for
-Material Symbols, and the Material Symbols subset modification notice are
+copyright notices and SIL Open Font License 1.1 for Geist and Geist Mono are
 provided in [Third-Party Notices](public/THIRD_PARTY_NOTICES.txt). The same
 notice file is included in every production build.

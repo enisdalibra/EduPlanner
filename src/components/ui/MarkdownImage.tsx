@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Icon } from "@/components/ui/icon";
+import { ImageOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { IMAGE_LAYOUT_KEYWORDS, isAssetUri, parseAssetUri } from "@/lib/localImageAsset";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -211,47 +212,48 @@ export function MarkdownImage({
     ? (layout ? 'max-h-[45vh]' : 'max-h-[55vh]')
     : 'max-h-[60vh]';
 
-  // ── Broken-image state ─────────────────────────────────────────────────────
-  const brokenBg  = isDark ? 'bg-white/5 border-white/10 text-white/50'
-                           : 'bg-gray-100 border-gray-200 text-gray-400';
-
-  const shadowCls = isDark ? 'shadow-black/30' : 'shadow-gray-200/80';
+  // ── Placeholder / broken-image state ───────────────────────────────────────
+  const stateCardCls = "rounded-lg border border-border bg-muted/60 text-muted-foreground";
 
   // Caption should not show the layout/size tokens — only real caption text
   const showCaption = caption && caption !== src;
 
   return (
     // not-prose prevents Tailwind Typography from overriding our figure/img styles
-    <figure style={figureStyle} className="not-prose my-4">
+    <figure
+      style={figureStyle}
+      data-theme={isDark ? 'dark' : 'light'}
+      className={cn("not-prose my-4", isDark ? "dark" : "light")}
+    >
       {sourcePolicy === 'blocked' ? (
         <div className={cn(
-          "flex flex-col gap-1 px-4 py-3 rounded-xl text-sm font-medium border",
-          brokenBg
+          "flex flex-col gap-1 px-4 py-3 text-sm font-medium",
+          stateCardCls
         )} role="alert">
-          <span>{t('securityImages.blockedTitle')}</span>
+          <span className="text-foreground">{t('securityImages.blockedTitle')}</span>
           <span className="break-all text-xs font-normal">{src}</span>
         </div>
       ) : sourcePolicy === 'remote' && !remoteAllowed ? (
         <div className={cn(
-          "flex flex-col items-start gap-2 px-4 py-3 rounded-xl text-sm border",
-          brokenBg
+          "flex flex-col items-start gap-2 px-4 py-3 text-sm",
+          stateCardCls
         )}>
-          <span className="font-semibold">{t('securityImages.externalTitle')}</span>
+          <span className="font-semibold text-foreground">{t('securityImages.externalTitle')}</span>
           <span className="text-xs font-normal">{t('securityImages.externalDescription')}</span>
-          <button
+          <Button
             type="button"
-            className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+            size="xs"
             onClick={() => setAllowedRemoteSrc(src)}
           >
             {t('securityImages.loadExternal')}
-          </button>
+          </Button>
         </div>
       ) : activeLocalAsset?.status === 'loading' ? (
         <div
           role="status"
           className={cn(
-            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
-            brokenBg
+            "flex items-center gap-2 px-4 py-3 text-sm font-medium",
+            stateCardCls
           )}
         >
           <span className="text-xs">{t('securityImages.loadingLocal')}</span>
@@ -260,11 +262,11 @@ export function MarkdownImage({
         <div
           role="alert"
           className={cn(
-            "flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium border",
-            brokenBg
+            "flex items-center gap-2 px-4 py-3 text-sm font-medium",
+            stateCardCls
           )}
         >
-          <Icon name="broken_image" className="text-lg leading-none" />
+          <ImageOff className="size-4 shrink-0" aria-hidden="true" />
           <span className="break-all text-xs">
             {t(
               activeLocalAsset?.status === 'missing'
@@ -278,9 +280,8 @@ export function MarkdownImage({
           src={resolvedImgSrc}
           alt={caption || ''}
           className={cn(
-            "w-full rounded-xl object-contain shadow-md",
-            imgMaxH,
-            shadowCls
+            "w-full rounded-lg border border-border/60 object-contain shadow-sm",
+            imgMaxH
           )}
           loading="lazy"
           decoding="async"
@@ -290,10 +291,7 @@ export function MarkdownImage({
       )}
 
       {showCaption && (
-        <figcaption className={cn(
-          "mt-2 text-center text-xs leading-relaxed",
-          isDark ? "text-white/40" : "text-gray-400"
-        )}>
+        <figcaption className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
           {caption}
         </figcaption>
       )}

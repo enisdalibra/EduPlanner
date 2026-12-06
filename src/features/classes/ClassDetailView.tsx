@@ -1,6 +1,34 @@
-import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import { format } from "date-fns";
+import { enUS as localeEn, id as localeId } from "date-fns/locale";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  Calendar,
+  CalendarDays,
+  CheckSquare,
+  ClipboardList,
+  Clock,
+  Eye,
+  History,
+  NotebookPen,
+  Pencil,
+  Play,
+  Plus,
+  Repeat,
+  Square,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+  UserX,
+} from "lucide-react";
+import { toast } from "sonner";
+
 import { db } from "@/db/database";
 import { addStudentsBulk, createStudent } from "@/features/students/api";
 import { endEnrollment, getStudentsByClass } from "./api";
@@ -10,24 +38,56 @@ import { JournalsSection } from "@/features/notes/components/JournalsSection";
 import { EvaluationsSection } from "@/features/notes/components/EvaluationsSection";
 import { AttendanceSection } from "@/features/attendance/components/AttendanceSection";
 import { ScheduleEditorDialog } from "./components/ScheduleEditorDialog";
-import { useScheduleEditor } from "./hooks/useScheduleEditor";
-import { Button } from "@/components/ui/button";
+import { getReminderLabel, useScheduleEditor } from "./hooks/useScheduleEditor";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
-import { toast } from "sonner";
-import { format } from "date-fns";
-import { id as localeId, enUS as localeEn } from "date-fns/locale";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/useTranslation";
-import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
-import { useTimerStore } from "@/store/timerStore";
 import { INPUT_LIMITS } from "@/lib/validation";
+import { useTimerStore } from "@/store/timerStore";
 
 const VALID_CLASS_DETAIL_TABS = new Set([
   "materials",
@@ -44,16 +104,36 @@ export function ClassDetailView() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const initialTab = requestedTab && VALID_CLASS_DETAIL_TABS.has(requestedTab) ? requestedTab : "materials";
+  const initialTab =
+    requestedTab && VALID_CLASS_DETAIL_TABS.has(requestedTab)
+      ? requestedTab
+      : "materials";
   const { t, language } = useTranslation();
-  const currentLocale = language === 'id' ? localeId : localeEn;
-  
+  const currentLocale = language === "id" ? localeId : localeEn;
+
   const cls = useLiveQuery(() => db.classes.get(id!), [id]);
-  const students = useLiveQuery(() => getStudentsByClass(id!, Boolean(cls?.archivedAt)), [id, cls?.archivedAt]);
+  const students = useLiveQuery(
+    () => getStudentsByClass(id!, Boolean(cls?.archivedAt)),
+    [id, cls?.archivedAt],
+  );
   const subjects = useLiveQuery(() => db.subjects.toArray());
-  const teachingSessions = useLiveQuery(() => db.teachingSessions.where('classId').equals(id!).reverse().sortBy('startTime'), [id]);
-  const materials = useLiveQuery(() => db.notes.where('classIds').equals(id!).reverse().sortBy('createdAt'), [id]);
-  const schedules = useLiveQuery(() => db.schedules.where('classId').equals(id!).toArray(), [id]);
+  const teachingSessions = useLiveQuery(
+    () =>
+      db.teachingSessions
+        .where("classId")
+        .equals(id!)
+        .reverse()
+        .sortBy("startTime"),
+    [id],
+  );
+  const materials = useLiveQuery(
+    () => db.notes.where("classIds").equals(id!).reverse().sortBy("createdAt"),
+    [id],
+  );
+  const schedules = useLiveQuery(
+    () => db.schedules.where("classId").equals(id!).toArray(),
+    [id],
+  );
 
   const { activeTimer, startTimer, stopTimer, clearTimer } = useTimerStore();
   const [elapsed, setElapsed] = useState(0);
@@ -61,7 +141,7 @@ export function ClassDetailView() {
   const scheduleEditor = useScheduleEditor(id!, language);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (activeTimer && activeTimer.classId === id && activeTimer.noteId) {
       interval = setInterval(() => {
         setElapsed(Math.floor((Date.now() - activeTimer.startTime) / 1000));
@@ -70,7 +150,9 @@ export function ClassDetailView() {
     } else {
       setElapsed(0);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [activeTimer, id]);
 
   const handleStopMaterial = async () => {
@@ -78,32 +160,35 @@ export function ClassDetailView() {
     try {
       const durationMinutes = await completeTeachingTimer(activeTimer);
       clearTimer();
-      toast.success(t('timeTracker.successSave', { minutes: durationMinutes }));
+      toast.success(t("timeTracker.successSave", { minutes: durationMinutes }));
     } catch (e) {
-      console.error('Failed to record teaching time', e);
-      toast.error(t('timeTracker.errorSave'), {
-        description: t('timeTracker.errorSaveHint'),
+      console.error("Failed to record teaching time", e);
+      toast.error(t("timeTracker.errorSave"), {
+        description: t("timeTracker.errorSaveHint"),
         duration: 10_000,
         action: {
-          label: t('timeTracker.cancelTimer'),
+          label: t("timeTracker.cancelTimer"),
           onClick: () => {
             stopTimer();
-            toast.info(t('timeTracker.timerCancelled'));
+            toast.info(t("timeTracker.timerCancelled"));
           },
         },
       });
     }
   };
 
-  const handleToggleTaught = async (noteId: string, taughtClassIds: string[] = []) => {
+  const handleToggleTaught = async (
+    noteId: string,
+    taughtClassIds: string[] = [],
+  ) => {
     try {
       const nextClassIds = taughtClassIds.includes(id!)
         ? taughtClassIds.filter((classId) => classId !== id)
         : [...taughtClassIds, id!];
       await updateNote(noteId, { taughtClassIds: nextClassIds });
-      toast.success(t('notesPage.successUpdate'));
-    } catch (e) {
-      toast.error(t('timeTracker.errorSave'));
+      toast.success(t("notesPage.successUpdate"));
+    } catch {
+      toast.error(t("timeTracker.errorSave"));
     }
   };
 
@@ -111,36 +196,87 @@ export function ClassDetailView() {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
     const s = seconds % 60;
-    if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    if (h > 0) {
+      return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    }
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentNis, setNewStudentNis] = useState("");
+  const [isAddingStudent, setIsAddingStudent] = useState(false);
 
   const [isBulkOpen, setIsBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
+  const [isBulkAdding, setIsBulkAdding] = useState(false);
 
-  if (cls === undefined) return <div className="p-10 text-center animate-pulse">{t('common.loading')}</div>;
-  if (cls === null) return <div className="p-10 text-center">{t('classDetail.notFound')}</div>;
+  const [studentToRemove, setStudentToRemove] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isRemovingStudent, setIsRemovingStudent] = useState(false);
+
+  if (cls === undefined) {
+    return (
+      <div className="space-y-6 pb-8">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-10 w-full max-w-2xl" />
+        <Card>
+          <CardContent className="space-y-3 py-6">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-24 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (cls === null) {
+    return (
+      <div className="py-12">
+        <Card className="mx-auto max-w-md text-center">
+          <CardContent className="space-y-4 py-10">
+            <p className="text-sm text-muted-foreground">
+              {t("classDetail.notFound")}
+            </p>
+            <Button variant="outline" onClick={() => navigate("/classes")}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("classDetail.backToClasses")}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const handleAdd = async () => {
     if (!newStudentName.trim()) {
-      toast.error(t('classDetail.errorEmptyName'));
+      toast.error(t("classDetail.errorEmptyName"));
       return;
     }
-    await createStudent(id!, newStudentName.trim(), newStudentNis.trim() || "-");
-    toast.success(t('classDetail.successAdd'));
-    setNewStudentName("");
-    setNewStudentNis("");
-    setIsAddOpen(false);
+    setIsAddingStudent(true);
+    try {
+      await createStudent(id!, newStudentName.trim(), newStudentNis.trim() || "-");
+      toast.success(t("classDetail.successAdd"));
+      setNewStudentName("");
+      setNewStudentNis("");
+      setIsAddOpen(false);
+    } finally {
+      setIsAddingStudent(false);
+    }
   };
 
   const handleBulkAdd = async () => {
     if (!bulkText.trim()) return;
-    const lines = bulkText.split('\n').map(l => l.trim()).filter(l => l);
-    const studentsList = lines.map(line => {
+    const lines = bulkText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l);
+    const studentsList = lines.map((line) => {
       const parts = line.split(/[,\t]/);
       if (parts.length >= 2) {
         return { name: parts[0].trim(), nis: parts[1].trim() };
@@ -149,26 +285,51 @@ export function ClassDetailView() {
     });
 
     if (studentsList.length > 0) {
-      await addStudentsBulk(id!, studentsList);
-      toast.success(t('classDetail.successBulk', { count: studentsList.length }));
-      setBulkText("");
-      setIsBulkOpen(false);
+      setIsBulkAdding(true);
+      try {
+        await addStudentsBulk(id!, studentsList);
+        toast.success(t("classDetail.successBulk", { count: studentsList.length }));
+        setBulkText("");
+        setIsBulkOpen(false);
+      } finally {
+        setIsBulkAdding(false);
+      }
     }
   };
 
-  const totalMinutes = teachingSessions?.reduce((sum, s) => sum + s.durationMinutes, 0) || 0;
-  const minutesPerSubject = teachingSessions?.reduce((acc, s) => {
-    const key = s.subjectId || 'umum';
-    acc[key] = (acc[key] || 0) + s.durationMinutes;
-    return acc;
-  }, {} as Record<string, number>) || {};
+  const confirmRemoveStudent = async () => {
+    if (!studentToRemove) return;
+    setIsRemovingStudent(true);
+    try {
+      await endEnrollment(id!, studentToRemove.id);
+      toast.success(t("classDetail.removedAlert"));
+      setStudentToRemove(null);
+    } finally {
+      setIsRemovingStudent(false);
+    }
+  };
 
-  const isMaterialTaught = (material: { taughtClassIds?: string[] }) => material.taughtClassIds?.includes(id!) ?? false;
-  const sortedMaterials = materials ? [...materials].sort((a, b) => {
-    const aVal = isMaterialTaught(a) ? 1 : 0;
-    const bVal = isMaterialTaught(b) ? 1 : 0;
-    return aVal - bVal;
-  }) : [];
+  const totalMinutes =
+    teachingSessions?.reduce((sum, s) => sum + s.durationMinutes, 0) || 0;
+  const minutesPerSubject =
+    teachingSessions?.reduce(
+      (acc, s) => {
+        const key = s.subjectId || "umum";
+        acc[key] = (acc[key] || 0) + s.durationMinutes;
+        return acc;
+      },
+      {} as Record<string, number>,
+    ) || {};
+
+  const isMaterialTaught = (material: { taughtClassIds?: string[] }) =>
+    material.taughtClassIds?.includes(id!) ?? false;
+  const sortedMaterials = materials
+    ? [...materials].sort((a, b) => {
+        const aVal = isMaterialTaught(a) ? 1 : 0;
+        const bVal = isMaterialTaught(b) ? 1 : 0;
+        return aVal - bVal;
+      })
+    : [];
 
   const formatHours = (mins: number) => {
     const h = Math.floor(mins / 60);
@@ -178,497 +339,689 @@ export function ClassDetailView() {
   };
 
   return (
-    <div className="space-y-6 view-enter pb-8">
-      {cls.archivedAt && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">{language === 'id' ? 'Kelas ini telah diarsipkan. Seluruh data akademik hanya dapat dilihat.' : 'This class is archived. All academic data is read-only.'}</div>}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/classes')} className="rounded-xl bg-gray-100 dark:bg-gray-800">
-          <Icon name="arrow_back" className="h-5 w-5" />
-        </Button>
-        <div>
-          <h1 className="page-title">{cls.name}</h1>
-          <p className="page-description">{t('classDetail.management')}</p>
-        </div>
-      </div>
+    <div className="space-y-6 pb-8 view-enter">
+      {cls.archivedAt && (
+        <Alert variant="warning">
+          <AlertTriangle aria-hidden="true" />
+          <AlertTitle>{t("classDetail.archivedBannerTitle")}</AlertTitle>
+          <AlertDescription>{t("classDetail.archivedBannerDesc")}</AlertDescription>
+        </Alert>
+      )}
+
+      <PageHeader
+        title={cls.name}
+        description={t("classDetail.management")}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => navigate("/classes")}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {t("classDetail.backToClasses")}
+          </Button>
+        }
+      />
 
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="mb-6 max-w-full overflow-x-auto">
+        <TabsList className="mb-4 max-w-full overflow-x-auto">
           <TabsTrigger value="materials">
-            <Icon name="menu_book" className="w-4 h-4" /> {t('classDetail.tabMaterials')}
+            <BookOpen className="size-4" aria-hidden="true" />
+            {t("classDetail.tabMaterials")}
           </TabsTrigger>
           <TabsTrigger value="schedules">
-            <Icon name="calendar_today" className="w-4 h-4 mr-1" /> {t('scheduling.tabSchedules')}
+            <CalendarDays className="size-4" aria-hidden="true" />
+            {t("scheduling.tabSchedules")}
           </TabsTrigger>
           <TabsTrigger value="students">
-            <Icon name="person" className="w-4 h-4" /> {t('classDetail.tabStudents')}
+            <Users className="size-4" aria-hidden="true" />
+            {t("classDetail.tabStudents")}
           </TabsTrigger>
           <TabsTrigger value="attendance">
-            <Icon name="check_box" className="w-4 h-4" /> {t('classDetail.tabAttendance')}
+            <CheckSquare className="size-4" aria-hidden="true" />
+            {t("classDetail.tabAttendance")}
           </TabsTrigger>
           <TabsTrigger value="timelog">
-            <Icon name="schedule" className="w-4 h-4" /> {t('classDetail.tabLog')}
+            <Clock className="size-4" aria-hidden="true" />
+            {t("classDetail.tabLog")}
           </TabsTrigger>
           <TabsTrigger value="journals">
-            <Icon name="edit_note" className="w-4 h-4" /> {t('classDetail.tabJournals')}
+            <NotebookPen className="size-4" aria-hidden="true" />
+            {t("classDetail.tabJournals")}
           </TabsTrigger>
           <TabsTrigger value="evaluations">
-            <Icon name="analytics" className="w-4 h-4" /> {t('classDetail.tabEvaluations')}
+            <ClipboardList className="size-4" aria-hidden="true" />
+            {t("classDetail.tabEvaluations")}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="students" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-4 py-2 rounded-full border border-primary/20">
-               {t('classDetail.totalStudents', { count: students?.length || 0 })}
-            </div>
-            <div className="flex flex-wrap gap-3">
+            <Badge variant="secondary" className="h-7 px-3 text-xs tabular-nums">
+              {t("classDetail.totalStudents", { count: students?.length || 0 })}
+            </Badge>
+            <div className="flex flex-wrap gap-2">
               <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-                <DialogTrigger render={<Button disabled={Boolean(cls.archivedAt)} className="shadow-lg shadow-primary/20" />}>
-                  <Icon name="person_add" className="w-4 h-4 mr-2" />
-                  {t('classDetail.newStudent')}
+                <DialogTrigger render={<Button disabled={Boolean(cls.archivedAt)} />}>
+                  <UserPlus className="size-4" aria-hidden="true" />
+                  {t("classDetail.newStudent")}
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>{t('classDetail.addStudentTitle')}</DialogTitle>
-                    <DialogDescription>{t('classDetail.addStudentDesc')}</DialogDescription>
+                    <DialogTitle>{t("classDetail.addStudentTitle")}</DialogTitle>
+                    <DialogDescription>{t("classDetail.addStudentDesc")}</DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="sname">{t('classDetail.nameLabel')}</Label>
-                      <Input id="sname" value={newStudentName} maxLength={INPUT_LIMITS.personName} onChange={e => setNewStudentName(e.target.value)} />
+                  <div className="space-y-4 py-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="sname">{t("classDetail.nameLabel")}</Label>
+                      <Input
+                        id="sname"
+                        value={newStudentName}
+                        maxLength={INPUT_LIMITS.personName}
+                        onChange={(e) => setNewStudentName(e.target.value)}
+                      />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="snis">{t('classDetail.nisLabel')}</Label>
-                      <Input id="snis" value={newStudentNis} maxLength={INPUT_LIMITS.identifier} onChange={e => setNewStudentNis(e.target.value)} />
+                    <div className="space-y-1.5">
+                      <Label htmlFor="snis">{t("classDetail.nisLabel")}</Label>
+                      <Input
+                        id="snis"
+                        value={newStudentNis}
+                        maxLength={INPUT_LIMITS.identifier}
+                        onChange={(e) => setNewStudentNis(e.target.value)}
+                      />
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button variant="ghost" onClick={() => setIsAddOpen(false)}>{t('common.cancel')}</Button>
-                    <Button onClick={handleAdd}>{t('common.save')}</Button>
+                    <Button variant="outline" onClick={() => setIsAddOpen(false)}>
+                      {t("common.cancel")}
+                    </Button>
+                    <Button onClick={handleAdd} disabled={isAddingStudent}>
+                      {t("common.save")}
+                    </Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
 
               <Dialog open={isBulkOpen} onOpenChange={setIsBulkOpen}>
-                <DialogTrigger render={<Button variant="secondary" disabled={Boolean(cls.archivedAt)} />}>
-                  <Icon name="upload" className="w-4 h-4 mr-2" />
-                  {t('classDetail.pasteBulk')}
+                <DialogTrigger
+                  render={<Button variant="outline" disabled={Boolean(cls.archivedAt)} />}
+                >
+                  <Upload className="size-4" aria-hidden="true" />
+                  {t("classDetail.pasteBulk")}
                 </DialogTrigger>
                 <DialogContent className="max-w-md">
                   <DialogHeader>
-                    <DialogTitle>{t('classDetail.bulkTitle')}</DialogTitle>
-                    <DialogDescription>
-                      {t('classDetail.bulkDesc')}
-                    </DialogDescription>
+                    <DialogTitle>{t("classDetail.bulkTitle")}</DialogTitle>
+                    <DialogDescription>{t("classDetail.bulkDesc")}</DialogDescription>
                   </DialogHeader>
-                  <div className="py-4">
-                    <Textarea 
-                      rows={10} 
-                      className="font-mono text-sm leading-relaxed whitespace-pre rounded-2xl"
-                      placeholder={t('classDetail.bulkPlaceholder')} 
-                      value={bulkText} 
+                  <div className="py-2">
+                    <Textarea
+                      rows={10}
+                      className="font-mono text-sm leading-relaxed whitespace-pre"
+                      placeholder={t("classDetail.bulkPlaceholder")}
+                      value={bulkText}
                       maxLength={INPUT_LIMITS.noteContent}
-                      onChange={e => setBulkText(e.target.value)} 
+                      onChange={(e) => setBulkText(e.target.value)}
                     />
                   </div>
                   <DialogFooter>
-                    <Button variant="ghost" onClick={() => setIsBulkOpen(false)}>{t('common.cancel')}</Button>
-                    <Button onClick={handleBulkAdd}>{t('classDetail.btnProcess')}</Button>
+                    <Button variant="outline" onClick={() => setIsBulkOpen(false)}>
+                      {t("common.cancel")}
+                    </Button>
+                    <Button
+                      onClick={handleBulkAdd}
+                      disabled={!bulkText.trim() || isBulkAdding}
+                    >
+                      {t("classDetail.btnProcess")}
+                    </Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
             </div>
           </div>
 
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16 text-center">{t('classDetail.thNo')}</TableHead>
-                <TableHead className="w-32">{t('classDetail.thNis')}</TableHead>
-                <TableHead>{t('classDetail.thName')}</TableHead>
-                <TableHead className="w-24 text-right">{t('classDetail.thAction')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(!students || students.length === 0) && (
+          <Card className="overflow-hidden py-0">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={4} className="h-40 text-center text-gray-500">
-                    <Icon name="person_off" className="w-12 h-12 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
-                    {t('classDetail.emptyStudents')}
-                  </TableCell>
+                  <TableHead className="w-16 text-center">{t("classDetail.thNo")}</TableHead>
+                  <TableHead className="w-36">{t("classDetail.thNis")}</TableHead>
+                  <TableHead>{t("classDetail.thName")}</TableHead>
+                  <TableHead className="w-24 text-right">{t("classDetail.thAction")}</TableHead>
                 </TableRow>
-              )}
-              {students?.map((student, index) => (
-                <TableRow key={student.id}>
-                  <TableCell className="text-center font-medium text-gray-400">{index + 1}</TableCell>
-                  <TableCell className="font-mono text-xs text-gray-500">{student.nis}</TableCell>
-                  <TableCell className="font-semibold text-text dark:text-white">
-                    {student.name}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <SimpleTooltip content={t('classDetail.tooltipProfile')}>
-                        <Link to={`/students/${student.id}`}>
-                          <Button 
-                            variant="ghost" 
-                            size="icon-xs" 
+              </TableHeader>
+              <TableBody>
+                {(!students || students.length === 0) && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-40 text-center text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <UserX className="size-8 text-muted-foreground/50" aria-hidden="true" />
+                        <span>{t("classDetail.emptyStudents")}</span>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+                {students?.map((student, index) => (
+                  <TableRow key={student.id}>
+                    <TableCell className="text-center text-xs text-muted-foreground tabular-nums">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {student.nis}
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">
+                      {student.name}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <SimpleTooltip content={t("classDetail.tooltipProfile")}>
+                          <Link
+                            to={`/students/${student.id}`}
+                            aria-label={t("classDetail.tooltipProfile")}
+                            className={buttonVariants({
+                              variant: "ghost",
+                              size: "icon-xs",
+                            })}
                           >
-                            <Icon name="visibility" className="h-4 w-4 text-gray-400 group-hover:text-primary" />
-                          </Button>
-                        </Link>
-                      </SimpleTooltip>
-                      <SimpleTooltip content={t('classDetail.tooltipRemove')}>
-                        <Button 
-                          variant="ghost" 
-                          size="icon-xs" 
-                          className="hover:text-danger"
-                          onClick={async () => {
-                            if(confirm(t('classDetail.confirmRemove', { name: student.name }))) {
-                              await endEnrollment(id!, student.id);
-                              toast.success(t('classDetail.removedAlert'));
-                            }
-                          }}
-                        >
-                          <Icon name="delete" className="h-4 w-4" />
-                        </Button>
-                      </SimpleTooltip>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                            <Eye className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                          </Link>
+                        </SimpleTooltip>
+                        {!cls.archivedAt && (
+                          <SimpleTooltip content={t("classDetail.tooltipRemove")}>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t("classDetail.tooltipRemove")}
+                              className="text-muted-foreground hover:text-destructive"
+                              onClick={() =>
+                                setStudentToRemove({ id: student.id, name: student.name })
+                              }
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </SimpleTooltip>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
         </TabsContent>
 
         <TabsContent value="timelog" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-             <Card className="bg-gradient-to-br from-primary to-primary-hover shadow-primary-glow text-white border-none">
-               <CardHeader className="pb-2">
-                 <CardTitle className="text-xs font-bold uppercase tracking-wider text-white/70">{t('classDetail.totalHours')}</CardTitle>
-               </CardHeader>
-               <CardContent>
-                 <div className="text-4xl font-bold mb-1">
-                    {formatHours(totalMinutes)}
-                 </div>
-                 <p className="text-xs text-white/60">{t('classDetail.overallIn', { className: cls.name })}</p>
-               </CardContent>
-             </Card>
-
-             <Card className="md:col-span-2">
-               <CardHeader className="pb-2">
-                 <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-400">{t('classDetail.bySubject')}</CardTitle>
-               </CardHeader>
-               <CardContent>
-                  <div className="flex flex-wrap gap-4 mt-2">
-                     {Object.entries(minutesPerSubject).map(([key, mins]) => {
-                       const subjName = key === 'umum' ? t('classDetail.noSubject') : subjects?.find(s => s.id === key)?.name || t('classDetail.deletedSubject');
-                       return (
-                         <div key={key} className="flex flex-col panel p-4 min-w-[140px] text-center hover:border-primary/20 transition-all">
-                           <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">{subjName}</div>
-                           <div className="text-xl font-bold text-text dark:text-white">{formatHours(mins)}</div>
-                         </div>
-                       )
-                     })}
-                     {Object.keys(minutesPerSubject).length === 0 && (
-                       <p className="text-sm text-gray-400 p-2 italic">{t('classDetail.emptyLogText')}</p>
-                     )}
-                  </div>
-               </CardContent>
-             </Card>
-          </div>
-
-          <div className="panel p-0 overflow-hidden">
-             <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
-               <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                 <Icon name="history" className="w-5 h-5 text-primary" /> {t('classDetail.teachingHistory')}
-               </h3>
-             </div>
-             {(!teachingSessions || teachingSessions.length === 0) ? (
-                <div className="py-20 flex flex-col items-center justify-center text-gray-400">
-                  <Icon name="schedule" className="text-[48px] mb-4 text-gray-200 dark:text-gray-700" />
-                  <p className="text-sm">{t('classDetail.useTrackerHint')}</p>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                  {t("classDetail.totalHours")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="font-heading text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {formatHours(totalMinutes)}
                 </div>
-             ) : (
-                <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {teachingSessions.map(session => {
-                    const subjName = session.subjectId ? subjects?.find(s => s.id === session.subjectId)?.name : null;
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("classDetail.overallIn", { className: cls.name })}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="md:col-span-2">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                  {t("classDetail.bySubject")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-3">
+                  {Object.entries(minutesPerSubject).map(([key, mins]) => {
+                    const subjName =
+                      key === "umum"
+                        ? t("classDetail.noSubject")
+                        : subjects?.find((s) => s.id === key)?.name ||
+                          t("classDetail.deletedSubject");
                     return (
-                      <li key={session.id} className="p-5 flex items-center justify-between hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-text dark:text-white">
-                              {format(session.startTime, "EEEE, d MMM yyyy", { locale: currentLocale })}
-                            </span>
-                            {subjName && <span className="text-[10px] font-bold tracking-wider uppercase text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">{subjName}</span>}
-                          </div>
-                          <div className="text-xs text-gray-500 flex items-center gap-1">
-                            <Icon name="pace" className="w-3.5 h-3.5" />
-                            {format(session.startTime, "HH:mm")} - {format(session.endTime, "HH:mm")}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-xl font-bold text-text dark:text-white">{session.durationMinutes}</div>
-                          <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{t('classDetail.minutes')}</div>
-                        </div>
-                      </li>
-                    )
+                      <div
+                        key={key}
+                        className="flex min-w-[140px] flex-col rounded-lg border border-border bg-muted/40 p-3 text-center"
+                      >
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {subjName}
+                        </span>
+                        <span className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                          {formatHours(mins)}
+                        </span>
+                      </div>
+                    );
                   })}
-                </ul>
-             )}
+                  {Object.keys(minutesPerSubject).length === 0 && (
+                    <p className="py-2 text-sm text-muted-foreground">
+                      {t("classDetail.emptyLogText")}
+                    </p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           </div>
+
+          <Card className="overflow-hidden py-0">
+            <CardHeader className="border-b border-border bg-muted/40 py-4">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <History className="size-4 text-primary" aria-hidden="true" />
+                {t("classDetail.teachingHistory")}
+              </CardTitle>
+            </CardHeader>
+            {!teachingSessions || teachingSessions.length === 0 ? (
+              <CardContent className="flex flex-col items-center justify-center py-14 text-center text-muted-foreground">
+                <Clock className="mb-3 size-10 text-muted-foreground/40" aria-hidden="true" />
+                <p className="text-sm">{t("classDetail.useTrackerHint")}</p>
+              </CardContent>
+            ) : (
+              <ul className="divide-y divide-border">
+                {teachingSessions.map((session) => {
+                  const subjName = session.subjectId
+                    ? subjects?.find((s) => s.id === session.subjectId)?.name
+                    : null;
+                  return (
+                    <li
+                      key={session.id}
+                      className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-muted/40"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-foreground">
+                            {format(session.startTime, "EEEE, d MMM yyyy", {
+                              locale: currentLocale,
+                            })}
+                          </span>
+                          {subjName && <Badge variant="secondary">{subjName}</Badge>}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                          <Clock className="size-3.5" aria-hidden="true" />
+                          {format(session.startTime, "HH:mm")} -{" "}
+                          {format(session.endTime, "HH:mm")}
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className="text-lg font-semibold text-foreground">
+                          {session.durationMinutes}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {t("classDetail.minutes")}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
         </TabsContent>
 
         <TabsContent value="materials" className="space-y-6">
-          {/* Progress Card */}
-          {sortedMaterials && sortedMaterials.length > 0 && (() => {
-            const total = sortedMaterials.length;
-            const taught = sortedMaterials.filter(isMaterialTaught).length;
-            const percent = Math.round((taught / total) * 100);
-            return (
-              <Card className="border border-gray-100 dark:border-gray-800 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                    {t('classDetail.taughtProgress')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex items-center justify-between text-sm font-bold">
-                    <span className="text-text dark:text-white">{percent}% ({taught} / {total} {t('sidebar.materials').toLowerCase()})</span>
-                  </div>
-                  <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-3 overflow-hidden border border-gray-200/50 dark:border-gray-700/50">
-                    <div 
-                      className="bg-gradient-to-r from-primary to-primary-hover h-full transition-all duration-500 ease-out rounded-full" 
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })()}
+          {sortedMaterials.length > 0 &&
+            (() => {
+              const total = sortedMaterials.length;
+              const taught = sortedMaterials.filter(isMaterialTaught).length;
+              const percent = Math.round((taught / total) * 100);
+              return (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardDescription className="text-xs font-medium uppercase tracking-wider">
+                        {t("classDetail.taughtProgress")}
+                      </CardDescription>
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        {percent}% ({taught} / {total} {t("sidebar.materials").toLowerCase()})
+                      </span>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-300"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
-          {/* Materials To-Do List */}
-          <div className="panel p-0 overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                <Icon name="menu_book" className="w-5 h-5 text-primary" /> {t('classDetail.tabMaterials')}
-              </h3>
-            </div>
+          <Card className="overflow-hidden py-0">
+            <CardHeader className="border-b border-border bg-muted/40 py-4">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <BookOpen className="size-4 text-primary" aria-hidden="true" />
+                {t("classDetail.tabMaterials")}
+              </CardTitle>
+            </CardHeader>
 
-            {(!sortedMaterials || sortedMaterials.length === 0) ? (
-              <div className="py-20 flex flex-col items-center justify-center text-gray-400">
-                <Icon name="menu_book" className="text-[48px] mb-4 text-gray-200 dark:text-gray-700 mx-auto" />
-                <p className="text-sm font-semibold mb-1 text-text dark:text-white">{t('classDetail.emptyMaterials')}</p>
-                <p className="text-xs text-gray-400 max-w-sm text-center px-4">{t('classDetail.createMaterialPrompt')}</p>
-              </div>
+            {sortedMaterials.length === 0 ? (
+              <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+                <BookOpen className="mb-3 size-10 text-muted-foreground/40" aria-hidden="true" />
+                <p className="text-sm font-medium text-foreground">
+                  {t("classDetail.emptyMaterials")}
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                  {t("classDetail.createMaterialPrompt")}
+                </p>
+              </CardContent>
             ) : (
-              <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                {sortedMaterials.map(material => {
+              <ul className="divide-y divide-border">
+                {sortedMaterials.map((material) => {
                   const materialIsTaught = isMaterialTaught(material);
-                  const subjName = material.subjectId ? subjects?.find(s => s.id === material.subjectId)?.name : null;
-                  const materialSessions = teachingSessions?.filter(s => s.noteId === material.id) || [];
-                  const materialMins = materialSessions.reduce((sum, s) => sum + s.durationMinutes, 0);
-                  const isCurrentTimer = activeTimer?.classId === id && activeTimer?.noteId === material.id;
+                  const subjName = material.subjectId
+                    ? subjects?.find((s) => s.id === material.subjectId)?.name
+                    : null;
+                  const materialSessions =
+                    teachingSessions?.filter((s) => s.noteId === material.id) || [];
+                  const materialMins = materialSessions.reduce(
+                    (sum, s) => sum + s.durationMinutes,
+                    0,
+                  );
+                  const isCurrentTimer =
+                    activeTimer?.classId === id && activeTimer?.noteId === material.id;
 
                   return (
-                    <li key={material.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
-                        {/* Checkbox */}
-                        <button
-                          onClick={() => handleToggleTaught(material.id, material.taughtClassIds)}
-                          className={cn(
-                            "flex-shrink-0 w-6 h-6 mt-0.5 rounded-lg border-2 flex items-center justify-center transition-all",
-                            materialIsTaught
-                              ? "bg-emerald-500 border-emerald-500 text-white" 
-                              : "border-gray-300 dark:border-gray-600 hover:border-primary"
-                          )}
-                        >
-                          {materialIsTaught && <Icon name="check" className="w-4 h-4 text-white" />}
-                        </button>
+                    <li
+                      key={material.id}
+                      className="flex flex-col justify-between gap-4 px-5 py-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <Checkbox
+                          checked={materialIsTaught}
+                          disabled={Boolean(cls.archivedAt)}
+                          aria-label={t("classDetail.toggleTaughtAria", {
+                            title: material.title,
+                          })}
+                          onCheckedChange={() =>
+                            handleToggleTaught(material.id, material.taughtClassIds)
+                          }
+                          className="mt-0.5"
+                        />
 
-                        <div className="space-y-1 flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={cn(
-                              "font-bold text-text dark:text-white break-words",
-                              materialIsTaught ? "text-gray-400 dark:text-gray-500 line-through decoration-gray-400/50" : ""
-                            )}>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={cn(
+                                "font-medium break-words text-foreground",
+                                materialIsTaught && "text-muted-foreground line-through",
+                              )}
+                            >
                               {material.title}
                             </span>
-                            {subjName && (
-                              <span className="text-[10px] font-bold tracking-wider uppercase text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
-                                {subjName}
-                              </span>
-                            )}
+                            {subjName && <Badge variant="secondary">{subjName}</Badge>}
                             {materialIsTaught ? (
-                              <span className="text-[9px] font-extrabold tracking-wider uppercase text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200/50 px-2 py-0.5 rounded-full">
-                                {t('classDetail.materialTaught')}
-                              </span>
+                              <Badge variant="success">{t("classDetail.materialTaught")}</Badge>
                             ) : (
-                              <span className="text-[9px] font-extrabold tracking-wider uppercase text-gray-500 bg-gray-100 dark:bg-gray-800 border border-gray-200/50 px-2 py-0.5 rounded-full">
-                                {t('classDetail.materialNotTaught')}
-                              </span>
+                              <Badge variant="outline">{t("classDetail.materialNotTaught")}</Badge>
                             )}
                           </div>
                           {material.content && (
-                            <p className="text-xs text-gray-400 line-clamp-1 break-words">
+                            <p className="line-clamp-1 break-words text-xs text-muted-foreground">
                               {material.content}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-6 flex-shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100 dark:border-gray-700">
-                        {/* Time Taught info */}
+                      <div className="flex shrink-0 items-center justify-between gap-5 border-t border-border pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
                         <div className="text-left sm:text-right">
-                          <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{t('classDetail.durationTaught')}</div>
-                          <div className="text-sm font-bold text-text dark:text-white flex items-center gap-1 sm:justify-end mt-0.5">
-                            <Icon name="schedule" className="w-3.5 h-3.5 text-gray-400" />
+                          <div className="text-xs text-muted-foreground">
+                            {t("classDetail.durationTaught")}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1 text-sm font-medium text-foreground tabular-nums sm:justify-end">
+                            <Clock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                             {formatHours(materialMins)}
                           </div>
                         </div>
 
-                        {/* Inline Timer Controls */}
                         <div>
                           {isCurrentTimer ? (
-                            <Button 
-                              variant="destructive" 
-                              size="sm" 
+                            <Button
+                              variant="destructive"
+                              size="sm"
                               onClick={handleStopMaterial}
-                              className="gap-1.5 shadow-md shadow-rose-500/20 bg-rose-500 hover:bg-rose-600 animate-pulse rounded-xl h-8"
                             >
-                              <Icon name="square" className="w-3.5 h-3.5 fill-current" />
-                              <span className="font-mono text-xs">{formatElapsed(elapsed)}</span>
-                              <span className="text-xs">{t('classDetail.btnStopTeaching')}</span>
+                              <Square className="size-3.5 fill-current" aria-hidden="true" />
+                              <span className="font-mono tabular-nums">
+                                {formatElapsed(elapsed)}
+                              </span>
+                              <span>{t("classDetail.btnStopTeaching")}</span>
                             </Button>
                           ) : (
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={materialIsTaught}
+                              disabled={materialIsTaught || Boolean(cls.archivedAt)}
                               onClick={() => {
                                 if (activeTimer) {
-                                  toast.error(t('classDetail.toastAnotherTimerActive'));
+                                  toast.error(t("classDetail.toastAnotherTimerActive"));
                                   return;
                                 }
-                                startTimer(id!, material.subjectId || 'none', material.id);
-                                toast.success(t('timeTracker.successStart'));
+                                startTimer(id!, material.subjectId || "none", material.id);
+                                toast.success(t("timeTracker.successStart"));
                               }}
-                              className={cn(
-                                "gap-1 rounded-xl h-8 text-xs",
-                                materialIsTaught ? "opacity-50 cursor-not-allowed" : "hover:border-emerald-500 hover:text-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20"
-                              )}
                             >
-                              <Icon name="play_arrow" className="w-3.5 h-3.5 fill-current text-emerald-500" />
-                              {t('classDetail.btnStartTeaching')}
+                              <Play className="size-3.5 text-success" aria-hidden="true" />
+                              {t("classDetail.btnStartTeaching")}
                             </Button>
                           )}
                         </div>
                       </div>
                     </li>
-                  )
+                  );
                 })}
               </ul>
             )}
-          </div>
+          </Card>
         </TabsContent>
 
         <TabsContent value="schedules" className="space-y-6">
-          <div className="panel p-5">
-            {(!schedules || schedules.length === 0) ? (
-              <div className="py-20 flex flex-col items-center justify-center text-gray-400">
-                <Icon name="calendar_today" className="text-[48px] mb-4 text-gray-200 dark:text-gray-700 mx-auto" />
-                <p className="text-sm font-semibold mb-1 text-text dark:text-white">{t('scheduling.noSchedules')}</p>
-                <p className="text-xs text-gray-400 max-w-sm text-center px-4">{t('scheduling.createSchedulePrompt')}</p>
-                <Button className="mt-4 shadow-md shadow-primary/10" onClick={scheduleEditor.openAdd}>
-                  <Icon name="add" className="w-4 h-4 mr-2" />
-                  {t('scheduling.addSchedule')}
+          <Card>
+            {!schedules || schedules.length === 0 ? (
+              <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+                <CalendarDays
+                  className="mb-3 size-10 text-muted-foreground/40"
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-medium text-foreground">
+                  {t("scheduling.noSchedules")}
+                </p>
+                <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                  {t("scheduling.createSchedulePrompt")}
+                </p>
+                <Button
+                  className="mt-5"
+                  onClick={scheduleEditor.openAdd}
+                  disabled={Boolean(cls.archivedAt)}
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  {t("scheduling.addSchedule")}
                 </Button>
-              </div>
+              </CardContent>
             ) : (
-              <div className="space-y-4">
-                <div className="flex justify-between items-center border-b pb-4 mb-4 border-slate-100 dark:border-slate-800">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                    <Icon name="history" className="w-5 h-5 text-primary" /> {t('scheduling.tabSchedules')}
-                  </h3>
-                  <Button onClick={scheduleEditor.openAdd} className="shadow-lg shadow-primary/20">
-                    <Icon name="add" className="w-4 h-4 mr-2" />
-                    {t('scheduling.addSchedule')}
+              <>
+                <CardHeader className="flex-row items-center justify-between border-b border-border pb-4">
+                  <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                    <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+                    {t("scheduling.tabSchedules")}
+                  </CardTitle>
+                  <Button
+                    size="sm"
+                    onClick={scheduleEditor.openAdd}
+                    disabled={Boolean(cls.archivedAt)}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    {t("scheduling.addSchedule")}
                   </Button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {schedules.map(schedule => {
-                    const subj = subjects?.find(s => s.id === schedule.subjectId);
-                    return (
-                      <Card key={schedule.id} className="border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200 rounded-2xl">
-                        <CardHeader className="pb-2 pt-4 px-4">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <CardTitle className="text-sm font-bold text-slate-800 dark:text-white">
-                                {subj ? subj.name : t('classDetail.noSubject')}
-                              </CardTitle>
-                              <CardDescription className="text-[11px] mt-1 font-medium bg-primary/5 text-primary w-max px-2 py-0.5 rounded-md border border-primary/10">
-                                {schedule.recurrenceType === 'daily' && t('scheduling.recurrenceDaily')}
-                                {schedule.recurrenceType === 'weekly' && `${t('scheduling.recurrenceWeekly')} (${scheduleEditor.getDayName(schedule.dayOfWeek ?? 1)})`}
-                                {schedule.recurrenceType === 'monthly' && `${t('scheduling.recurrenceMonthly')} (${t('common.date')} ${schedule.dayOfMonth ?? 1})`}
-                              </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-5">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {schedules.map((schedule) => {
+                      const subj = subjects?.find((s) => s.id === schedule.subjectId);
+                      return (
+                        <Card key={schedule.id}>
+                          <CardHeader className="pb-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="space-y-1.5">
+                                <CardTitle className="text-sm font-semibold">
+                                  {subj ? subj.name : t("classDetail.noSubject")}
+                                </CardTitle>
+                                <Badge variant="secondary">
+                                  {schedule.recurrenceType === "daily" &&
+                                    t("scheduling.recurrenceDaily")}
+                                  {schedule.recurrenceType === "weekly" &&
+                                    `${t("scheduling.recurrenceWeekly")} (${scheduleEditor.getDayName(schedule.dayOfWeek ?? 1)})`}
+                                  {schedule.recurrenceType === "monthly" &&
+                                    `${t("scheduling.recurrenceMonthly")} (${t("common.date")} ${schedule.dayOfMonth ?? 1})`}
+                                </Badge>
+                              </div>
+                              {!cls.archivedAt && (
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={t("scheduling.editScheduleAria")}
+                                    onClick={() => scheduleEditor.openEdit(schedule)}
+                                  >
+                                    <Pencil
+                                      className="size-3.5 text-muted-foreground"
+                                      aria-hidden="true"
+                                    />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={t("scheduling.deleteScheduleAria")}
+                                    className="text-muted-foreground hover:text-destructive"
+                                    onClick={() => scheduleEditor.requestDelete(schedule.id)}
+                                  >
+                                    <Trash2 className="size-3.5" aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              )}
                             </div>
-                            <div className="flex gap-1">
-                              <Button variant="ghost" size="icon" className="w-7 h-7 rounded-lg" onClick={() => scheduleEditor.openEdit(schedule)}>
-                                <Icon name="edit" className="w-4 h-4 text-slate-400" />
-                              </Button>
-                              <Button variant="ghost" size="icon" className="w-7 h-7 rounded-lg hover:text-danger hover:bg-danger/5" onClick={() => scheduleEditor.remove(schedule.id)}>
-                                <Icon name="delete" className="w-4 h-4" />
-                              </Button>
+                          </CardHeader>
+                          <CardContent className="space-y-2 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-2 font-medium text-foreground tabular-nums">
+                              <Clock className="size-3.5 text-primary" aria-hidden="true" />
+                              {schedule.startTime} - {schedule.endTime}
                             </div>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400 space-y-2 pb-4 px-4 pt-1">
-                          <div className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
-                            <Icon name="schedule" className="w-3.5 h-3.5 text-primary" />
-                            {schedule.startTime} - {schedule.endTime}
-                          </div>
-                          <div className="flex items-center gap-1.5 font-medium">
-                            <Icon name="event" className="w-3.5 h-3.5 text-slate-400" />
-                            {t('scheduling.startDateLabel')}: {format(new Date(schedule.startDate), "d MMM yyyy", { locale: currentLocale })}
-                          </div>
-                          {(schedule.recurrenceCount || schedule.endDate) && (
-                            <div className="flex items-center gap-1.5 font-medium">
-                              <Icon name="sync" className="w-3.5 h-3.5 text-slate-400" />
-                              {schedule.recurrenceCount 
-                                ? `${t('scheduling.countLabel')}: ${schedule.recurrenceCount}x`
-                                : `${t('scheduling.endDateLabel')}: ${format(new Date(schedule.endDate!), "d MMM yyyy", { locale: currentLocale })}`
-                              }
+                            <div className="flex items-center gap-2">
+                              <Calendar className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {t("scheduling.startDateLabel")}:{" "}
+                                {format(new Date(schedule.startDate), "d MMM yyyy", {
+                                  locale: currentLocale,
+                                })}
+                              </span>
                             </div>
-                          )}
-                          <div className="flex items-center gap-1.5 font-medium">
-                            <Icon name="notifications" className="w-3.5 h-3.5 text-slate-400" />
-                            {t('scheduling.reminderLabel')}: {
-                              schedule.notificationEarlyMinutes === 0 ? t('scheduling.reminderOff') :
-                              schedule.notificationEarlyMinutes === 5 ? t('scheduling.reminder5Min') :
-                              schedule.notificationEarlyMinutes === 15 ? t('scheduling.reminder15Min') :
-                              schedule.notificationEarlyMinutes === 30 ? t('scheduling.reminder30Min') :
-                              t('scheduling.reminder1Hour')
-                            }
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              </div>
+                            {(schedule.recurrenceCount || schedule.endDate) && (
+                              <div className="flex items-center gap-2">
+                                <Repeat className="size-3.5" aria-hidden="true" />
+                                <span className="tabular-nums">
+                                  {schedule.recurrenceCount
+                                    ? `${t("scheduling.countLabel")}: ${schedule.recurrenceCount}x`
+                                    : `${t("scheduling.endDateLabel")}: ${format(new Date(schedule.endDate!), "d MMM yyyy", { locale: currentLocale })}`}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <Bell className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {t("scheduling.reminderLabel")}:{" "}
+                                {getReminderLabel(schedule.notificationEarlyMinutes, t)}
+                              </span>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </>
             )}
-          </div>
+          </Card>
         </TabsContent>
+
         <TabsContent value="attendance" className="space-y-6">
-          <AttendanceSection key={id} classId={id!} readOnly={Boolean(cls.archivedAt)} embedded />
+          <AttendanceSection
+            key={id}
+            classId={id!}
+            readOnly={Boolean(cls.archivedAt)}
+            embedded
+          />
         </TabsContent>
         <TabsContent value="journals" className="space-y-6">
-          <JournalsSection key={id} classId={id!} scopedClassName={cls.name} readOnly={Boolean(cls.archivedAt)} embedded />
+          <JournalsSection
+            key={id}
+            classId={id!}
+            scopedClassName={cls.name}
+            readOnly={Boolean(cls.archivedAt)}
+            embedded
+          />
         </TabsContent>
         <TabsContent value="evaluations" className="space-y-6">
-          <EvaluationsSection key={id} classId={id!} scopedClassName={cls.name} readOnly={Boolean(cls.archivedAt)} embedded />
+          <EvaluationsSection
+            key={id}
+            classId={id!}
+            scopedClassName={cls.name}
+            readOnly={Boolean(cls.archivedAt)}
+            embedded
+          />
         </TabsContent>
       </Tabs>
 
       <ScheduleEditorDialog editor={scheduleEditor} subjects={subjects} />
+
+      {/* Remove Student AlertDialog */}
+      <AlertDialog
+        open={Boolean(studentToRemove)}
+        onOpenChange={(open) => !open && setStudentToRemove(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("classDetail.confirmRemoveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {studentToRemove
+                ? t("classDetail.confirmRemove", { name: studentToRemove.name })
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={confirmRemoveStudent}
+              disabled={isRemovingStudent}
+            >
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Schedule AlertDialog */}
+      <AlertDialog
+        open={Boolean(scheduleEditor.deleteTargetId)}
+        onOpenChange={(open) => !open && scheduleEditor.cancelDelete()}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("scheduling.confirmDeleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("scheduling.confirmDelete")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={scheduleEditor.confirmDelete}
+              disabled={scheduleEditor.isDeleting}
+            >
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

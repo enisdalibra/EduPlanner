@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,15 +67,13 @@ const mockNotes = [
 ];
 
 vi.mock("dexie-react-hooks", () => ({
-  useLiveQuery: (fn: any) => {
-    const fnStr = fn.toString();
-    if (fnStr.includes("teachingSessions")) return mockSessions;
-    if (fnStr.includes("classes") || fnStr.includes("getClasses")) return mockClasses;
-    if (fnStr.includes("subjects")) return mockSubjects;
-    if (fnStr.includes("notes")) return mockNotes;
-    if (fnStr.includes("classEnrollments")) return [];
-    return [];
-  },
+  useLiveQuery: () => ({
+    teachingSessions: mockSessions,
+    classes: mockClasses,
+    subjects: mockSubjects,
+    notes: mockNotes,
+    enrollments: [],
+  }),
 }));
 
 vi.mock("@/features/dashboard/components/TeachingStatsChart", () => ({
@@ -177,15 +175,16 @@ describe("TeachingLogsView", () => {
       </MemoryRouter>
     );
 
-    const deleteBtns = screen.getAllByTitle("Hapus");
+    const deleteBtns = screen.getAllByRole("button", { name: "Hapus" });
     fireEvent.click(deleteBtns[0]);
 
-    expect(screen.getByText("Hapus Log Mengajar")).toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText("Hapus Log Mengajar")).toBeInTheDocument();
     expect(
-      screen.getByText("Apakah Anda yakin ingin menghapus catatan log mengajar ini?")
+      within(dialog).getByText("Apakah Anda yakin ingin menghapus catatan log mengajar ini?")
     ).toBeInTheDocument();
 
-    const confirmBtn = screen.getByRole("button", { name: "Hapus" });
+    const confirmBtn = within(dialog).getByRole("button", { name: "Hapus" });
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {

@@ -18,8 +18,9 @@ describe("PWA manifest and icon sources", () => {
     expect(viteConfig).toContain("start_url: './'");
     expect(viteConfig).toContain("scope: './'");
     expect(viteConfig).toContain("display: 'standalone'");
-    expect(viteConfig).toContain("background_color: '#F8FAFC'");
-    expect(viteConfig).toContain("theme_color: '#2563EB'");
+    expect(viteConfig).toContain("background_color: '#FFFFFF'");
+    expect(viteConfig).toContain("theme_color: '#1447E6'");
+    expect(indexHtml).toContain('name="theme-color" content="#1447E6"');
   });
 
   it("provides exact PNG sizes for regular, maskable, and platform icons", () => {

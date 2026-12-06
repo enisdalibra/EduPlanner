@@ -1,12 +1,12 @@
+import { useId, useMemo } from "react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 
 interface TeachingStatsChartProps {
   data: Array<{ month: string; hours: number; sessions: number }>;
@@ -21,57 +21,86 @@ export function TeachingStatsChart({
   hoursLabel,
   titleLabel,
 }: TeachingStatsChartProps) {
+  const gradientId = useId().replace(/:/g, "");
+
+  const chartConfig = useMemo<ChartConfig>(
+    () => ({
+      hours: {
+        label: titleLabel,
+        color: "var(--chart-2)",
+      },
+    }),
+    [titleLabel],
+  );
+
   if (data.length === 0) {
     return (
-      <div className="h-full flex items-center justify-center text-gray-400 text-sm">
+      <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
         {emptyLabel}
       </div>
     );
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 10, right: 5, left: -25, bottom: 0 }}>
+    <ChartContainer
+      config={chartConfig}
+      className="h-[220px] w-full aspect-auto"
+    >
+      <AreaChart
+        data={data}
+        margin={{ top: 10, right: 8, left: -16, bottom: 0 }}
+      >
         <defs>
-          <linearGradient id="colorHours" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="var(--color-primary, #6246ea)" stopOpacity={0.25}/>
-            <stop offset="95%" stopColor="var(--color-primary, #6246ea)" stopOpacity={0}/>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="var(--color-hours)" stopOpacity={0.28} />
+            <stop offset="95%" stopColor="var(--color-hours)" stopOpacity={0.02} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" className="dark:stroke-gray-800" />
+        <CartesianGrid vertical={false} strokeDasharray="3 3" />
         <XAxis
           dataKey="month"
           axisLine={false}
           tickLine={false}
-          tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 600 }}
-          dy={8}
+          tickMargin={8}
         />
         <YAxis
           axisLine={false}
           tickLine={false}
-          tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 600 }}
+          width={36}
         />
-        <Tooltip
-          contentStyle={{
-            borderRadius: '16px',
-            border: '1px solid #f1f5f9',
-            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.05)',
-            background: 'var(--color-card, #ffffff)',
-            color: 'var(--color-text, #2b2c34)',
-            fontSize: '11px',
-            fontWeight: 'bold',
-          }}
-          formatter={(value: number) => [`${value} ${hoursLabel}`, titleLabel]}
+        <ChartTooltip
+          cursor={false}
+          content={
+            <ChartTooltipContent
+              indicator="dot"
+              formatter={(value, _name, item) => (
+                <div className="flex flex-1 items-center justify-between gap-4 leading-none">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="size-2 shrink-0 rounded-[2px]"
+                      style={{
+                        backgroundColor: item.color || "var(--color-hours)",
+                      }}
+                    />
+                    <span className="text-muted-foreground">{titleLabel}</span>
+                  </div>
+                  <span className="font-mono font-medium text-foreground tabular-nums">
+                    {value} {hoursLabel}
+                  </span>
+                </div>
+              )}
+            />
+          }
         />
         <Area
           type="monotone"
           dataKey="hours"
-          stroke="var(--color-primary, #6246ea)"
-          strokeWidth={2.5}
+          stroke="var(--color-hours)"
+          strokeWidth={2}
           fillOpacity={1}
-          fill="url(#colorHours)"
+          fill={`url(#${gradientId})`}
         />
       </AreaChart>
-    </ResponsiveContainer>
+    </ChartContainer>
   );
 }

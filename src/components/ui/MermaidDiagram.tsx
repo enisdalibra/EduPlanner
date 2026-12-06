@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { AlertTriangle, Maximize2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Icon } from '@/components/ui/icon';
+import { Button } from '@/components/ui/button';
 import {
   MermaidCopyButton,
   MermaidLightbox,
@@ -185,65 +186,40 @@ export function MermaidDiagram({
   }, [trimmedCode, isDark, debounceMs, instanceId]);
 
   if (!trimmedCode || state.hasError) {
-    const cardTone = isDark
-      ? 'bg-amber-950/35 border-amber-500/40 text-amber-100'
-      : 'bg-amber-50/90 border-amber-300/80 text-amber-950';
-    const subtleText = isDark ? 'text-amber-200/80' : 'text-amber-800/90';
-    const detailTone = isDark
-      ? 'bg-amber-950/60 border-amber-500/30 text-amber-200'
-      : 'bg-white/80 border-amber-200 text-amber-900';
-    const codeTone = isDark
-      ? 'bg-gray-900/90 border-white/10 text-gray-200'
-      : 'bg-white border-gray-200 text-gray-800';
-
     return (
       <div
         role="alert"
         data-mermaid-state="error"
         className={cn(
-          'not-prose my-4 rounded-2xl border p-4 text-left shadow-sm',
-          cardTone,
+          'not-prose my-4 rounded-xl border border-warning/35 bg-warning/10 p-4 text-left text-foreground shadow-xs',
+          isDark ? 'dark' : 'light',
         )}
       >
         <div className="flex items-start gap-3">
-          <Icon
-            name="warning"
-            className={cn(
-              'w-5 h-5 shrink-0 mt-0.5',
-              isDark ? 'text-amber-400' : 'text-amber-600',
-            )}
+          <AlertTriangle
+            className="mt-0.5 size-5 shrink-0 text-warning"
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1 space-y-2">
             <div>
-              <div className="text-sm font-semibold leading-snug">
+              <div className="text-sm font-semibold leading-snug text-foreground">
                 {!trimmedCode ? t('mermaid.emptyCode') : t('mermaid.errorTitle')}
               </div>
               {trimmedCode && (
-                <div className={cn('mt-0.5 text-xs leading-relaxed', subtleText)}>
+                <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                   {t('mermaid.errorHint')}
                 </div>
               )}
             </div>
 
             {state.errorDetail && (
-              <div
-                className={cn(
-                  'rounded-xl border px-3 py-2 font-mono text-xs leading-relaxed break-words',
-                  detailTone,
-                )}
-              >
+              <div className="rounded-lg border border-warning/30 bg-card/80 px-3 py-2 font-mono text-xs leading-relaxed break-words text-foreground">
                 {state.errorDetail}
               </div>
             )}
 
             {code.length > 0 && (
-              <pre
-                className={cn(
-                  'overflow-x-auto rounded-xl border p-3 font-mono text-xs leading-relaxed',
-                  codeTone,
-                )}
-              >
+              <pre className="overflow-x-auto rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed text-foreground">
                 <code>{code}</code>
               </pre>
             )}
@@ -253,10 +229,6 @@ export function MermaidDiagram({
     );
   }
 
-  const containerTone = isDark
-    ? 'bg-gray-800/60 border-gray-700/80'
-    : 'bg-white border-gray-200/80';
-
   if (!state.svg) {
     return (
       <div
@@ -264,22 +236,14 @@ export function MermaidDiagram({
         aria-live="polite"
         data-mermaid-state="loading"
         className={cn(
-          'not-prose my-4 flex items-center justify-center gap-2 rounded-2xl border px-4 py-8 text-xs font-medium',
-          containerTone,
-          isDark ? 'text-gray-300' : 'text-gray-500',
+          'not-prose my-4 flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-8 text-xs font-medium text-muted-foreground',
+          isDark ? 'dark' : 'light',
         )}
       >
         <span>{t('mermaid.loading')}</span>
       </div>
     );
   }
-
-  const actionToolbarTone = isDark
-    ? 'bg-gray-900/80 border-gray-700/80 text-gray-200'
-    : 'bg-white/90 border-gray-200/90 text-gray-600';
-  const actionBtnHover = isDark
-    ? 'hover:bg-white/10 hover:text-white'
-    : 'hover:bg-gray-100 hover:text-gray-900';
 
   const lightboxSvg = isLightboxOpen
     ? (getCachedMermaidSvg(trimmedCode, isDark, `${instanceId}-lightbox`) ?? state.svg)
@@ -291,17 +255,14 @@ export function MermaidDiagram({
         aria-label={t('mermaid.diagramLabel')}
         data-mermaid-state={state.isRendering ? 'updating' : 'rendered'}
         className={cn(
-          'not-prose mermaid-diagram relative my-4 overflow-x-auto rounded-2xl border p-4 shadow-sm transition-opacity duration-150',
-          containerTone,
+          'not-prose mermaid-diagram relative my-4 overflow-x-auto rounded-xl border border-border bg-card p-4 shadow-xs transition-opacity duration-150',
+          isDark ? 'dark' : 'light',
           presentationMode && 'mermaid-diagram--presentation max-h-[55vh] overflow-y-auto',
           state.isRendering && 'opacity-80',
         )}
       >
         <div
-          className={cn(
-            'absolute top-2.5 right-2.5 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-xs backdrop-blur-sm transition-opacity duration-150 opacity-85 hover:opacity-100 focus-within:opacity-100',
-            actionToolbarTone,
-          )}
+          className="absolute top-2.5 right-2.5 z-10 flex items-center gap-0.5 rounded-lg border border-border bg-card/90 p-1 text-muted-foreground shadow-xs backdrop-blur-sm transition-opacity duration-150 opacity-85 hover:opacity-100 focus-within:opacity-100"
         >
           <MermaidCopyButton
             status={copyStatus}
@@ -310,18 +271,17 @@ export function MermaidDiagram({
             size="sm"
           />
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setIsLightboxOpen(true)}
             aria-label={t('mermaid.expandDiagram')}
             title={t('mermaid.expandDiagram')}
-            className={cn(
-              'inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors',
-              actionBtnHover,
-            )}
+            className="size-7 text-muted-foreground hover:text-foreground"
           >
-            <Icon name="open_in_full" className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+            <Maximize2 className="size-3.5" aria-hidden="true" />
+          </Button>
         </div>
 
         {copyStatus !== 'idle' && (

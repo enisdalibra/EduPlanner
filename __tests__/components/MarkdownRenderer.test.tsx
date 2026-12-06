@@ -108,7 +108,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-black/30');
+    const darkFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(darkFigure).toHaveAttribute('data-theme', 'dark');
+    expect(darkFigure).toHaveClass('dark');
     unmountDark();
 
     // Explicit isDark={false} overrides dark ThemeProvider (independent presentation theme)
@@ -117,7 +119,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={false}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-gray-200/80');
+    const lightOverrideFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(lightOverrideFigure).toHaveAttribute('data-theme', 'light');
+    expect(lightOverrideFigure).toHaveClass('light');
     unmountOverrideLight();
 
     // Explicit isDark={true} overrides light ThemeProvider
@@ -126,7 +130,9 @@ describe('MarkdownRenderer', () => {
         <MarkdownRenderer isDark={true}>{markdown}</MarkdownRenderer>
       </ThemeProvider>,
     );
-    expect(screen.getByRole('img', { name: 'Caption' })).toHaveClass('shadow-black/30');
+    const darkOverrideFigure = screen.getByRole('img', { name: 'Caption' }).closest('figure');
+    expect(darkOverrideFigure).toHaveAttribute('data-theme', 'dark');
+    expect(darkOverrideFigure).toHaveClass('dark');
     unmountOverrideDark();
   });
 
@@ -158,7 +164,10 @@ describe('MarkdownRenderer', () => {
         </ThemeProvider>,
       );
 
-      expect(screen.getByRole('img', { name: 'System' })).toHaveClass('shadow-gray-200/80');
+      expect(screen.getByRole('img', { name: 'System' }).closest('figure')).toHaveAttribute(
+        'data-theme',
+        'light',
+      );
 
       act(() => {
         prefersDark = true;
@@ -167,7 +176,10 @@ describe('MarkdownRenderer', () => {
         }
       });
 
-      expect(screen.getByRole('img', { name: 'System' })).toHaveClass('shadow-black/30');
+      expect(screen.getByRole('img', { name: 'System' }).closest('figure')).toHaveAttribute(
+        'data-theme',
+        'dark',
+      );
       unmount();
     } finally {
       window.matchMedia = originalMatchMedia;

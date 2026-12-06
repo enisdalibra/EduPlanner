@@ -1,5 +1,16 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Icon } from '@/components/ui/icon';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 
@@ -29,37 +40,32 @@ export function MermaidCopyButton({
         ? t('mermaid.copyError')
         : t('mermaid.copyCode');
 
-  const iconName =
-    status === 'copied' ? 'check' : status === 'error' ? 'error' : 'content_copy';
+  const IconComponent =
+    status === 'copied' ? Check : status === 'error' ? AlertCircle : Copy;
 
   const toneClass =
     status === 'copied'
-      ? isDark
-        ? 'bg-emerald-500/20 text-emerald-300'
-        : 'bg-emerald-50 text-emerald-700'
+      ? 'bg-success/15 text-success hover:bg-success/20 hover:text-success'
       : status === 'error'
-        ? isDark
-          ? 'bg-rose-500/20 text-rose-300'
-          : 'bg-rose-50 text-rose-700'
-        : isDark
-          ? 'text-gray-200 hover:bg-white/10 hover:text-white active:bg-white/15'
-          : 'text-gray-700 hover:bg-gray-200/70 hover:text-gray-900 active:bg-gray-200';
+        ? 'bg-destructive/15 text-destructive hover:bg-destructive/20 hover:text-destructive'
+        : 'text-muted-foreground hover:text-foreground';
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size={size === 'sm' ? 'xs' : 'sm'}
       onClick={onClick}
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex items-center rounded-lg font-medium transition-colors',
-        size === 'sm' ? 'h-7 gap-1 px-2 text-xs' : 'h-8 gap-1.5 rounded-xl px-2.5 text-xs',
+        size === 'sm' ? 'h-7 gap-1 px-2 text-xs' : 'h-8 gap-1.5 px-2.5 text-xs',
+        isDark ? 'dark' : 'light',
         toneClass,
       )}
     >
-      <Icon
-        name={iconName}
-        className={size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'}
+      <IconComponent
+        className={size === 'sm' ? 'size-3.5' : 'size-4'}
         aria-hidden="true"
       />
       {status !== 'idle' ? (
@@ -67,7 +73,7 @@ export function MermaidCopyButton({
       ) : (
         showIdleLabel && <span className="hidden sm:inline">{label}</span>
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -283,17 +289,6 @@ export function MermaidLightbox({
     }
   };
 
-  const surfaceTone = isDark
-    ? 'bg-gray-900 text-gray-100 border-gray-700/90'
-    : 'bg-white text-gray-900 border-gray-200';
-  const chromeTone = isDark
-    ? 'bg-gray-900/95 border-gray-800'
-    : 'bg-gray-50/95 border-gray-200/90';
-  const stageTone = isDark ? 'bg-gray-950/70' : 'bg-gray-50/60';
-  const btnTone = isDark
-    ? 'text-gray-200 hover:bg-white/10 active:bg-white/15 disabled:text-gray-600'
-    : 'text-gray-700 hover:bg-gray-200/70 active:bg-gray-200 disabled:text-gray-300';
-  const subtleText = isDark ? 'text-gray-400' : 'text-gray-500';
   const zoomPercent = `${Math.round(zoom * 100)}%`;
 
   return (
@@ -305,77 +300,60 @@ export function MermaidLightbox({
       onPointerDown={handleDialogPointerDown}
       onPointerUp={handleDialogPointerUp}
       className={cn(
-        'mermaid-lightbox m-auto h-[88vh] w-[94vw] max-w-6xl flex-col overflow-hidden rounded-3xl border p-0 shadow-2xl outline-none open:flex',
-        surfaceTone,
+        'mermaid-lightbox m-auto h-[88vh] w-[94vw] max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card p-0 text-card-foreground shadow-2xl outline-none open:flex',
+        isDark ? 'dark' : 'light',
       )}
     >
       {/* Top Toolbar */}
-      <header
-        className={cn(
-          'flex flex-none flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-5',
-          chromeTone,
-        )}
-      >
-        <h1 id={titleId} className="text-sm font-semibold tracking-tight sm:text-base">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3 sm:px-5">
+        <h1 id={titleId} className="font-heading text-sm font-semibold tracking-tight sm:text-base">
           {t('mermaid.lightboxTitle')}
         </h1>
 
         <div className="flex items-center gap-1">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={zoomOut}
             disabled={zoom <= MIN_ZOOM}
             aria-label={t('mermaid.zoomOut')}
             title={t('mermaid.zoomOut')}
-            className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-xl transition-colors disabled:cursor-not-allowed',
-              btnTone,
-            )}
           >
-            <Icon name="zoom_out" className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <ZoomOut className="size-4" aria-hidden="true" />
+          </Button>
 
           <span
             data-testid="mermaid-zoom-level"
-            className={cn(
-              'min-w-[3.25rem] text-center font-mono text-xs font-medium tabular-nums select-none',
-              subtleText,
-            )}
+            className="min-w-[3.25rem] text-center font-mono text-xs font-medium text-muted-foreground tabular-nums select-none"
           >
             {zoomPercent}
           </span>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={zoomIn}
             disabled={zoom >= MAX_ZOOM}
             aria-label={t('mermaid.zoomIn')}
             title={t('mermaid.zoomIn')}
-            className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-xl transition-colors disabled:cursor-not-allowed',
-              btnTone,
-            )}
           >
-            <Icon name="zoom_in" className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <ZoomIn className="size-4" aria-hidden="true" />
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={resetView}
             aria-label={t('mermaid.resetZoom')}
             title={t('mermaid.resetZoom')}
-            className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-xl transition-colors',
-              btnTone,
-            )}
           >
-            <Icon name="restart_alt" className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <RotateCcw className="size-4" aria-hidden="true" />
+          </Button>
 
-          <div
-            className={cn('mx-1 h-5 w-px', isDark ? 'bg-gray-700' : 'bg-gray-200')}
-            aria-hidden="true"
-          />
+          <Separator orientation="vertical" className="mx-1 h-5" />
 
           <MermaidCopyButton
             status={copyStatus}
@@ -385,19 +363,17 @@ export function MermaidLightbox({
             showIdleLabel
           />
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={onClose}
             autoFocus
             aria-label={t('mermaid.closeLightbox')}
             title={t('mermaid.closeLightbox')}
-            className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-xl transition-colors',
-              btnTone,
-            )}
           >
-            <Icon name="close" className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <X className="size-4" aria-hidden="true" />
+          </Button>
         </div>
       </header>
 
@@ -411,8 +387,7 @@ export function MermaidLightbox({
         onPointerCancel={endDrag}
         onDoubleClick={resetView}
         className={cn(
-          'mermaid-lightbox-stage relative flex flex-1 items-center justify-center overflow-hidden p-6 touch-none select-none',
-          stageTone,
+          'mermaid-lightbox-stage relative flex flex-1 items-center justify-center overflow-hidden bg-muted/25 p-6 touch-none select-none',
           isDragging ? 'cursor-grabbing' : 'cursor-grab',
         )}
       >
@@ -432,15 +407,9 @@ export function MermaidLightbox({
       </div>
 
       {/* Subtle Bottom Hint */}
-      <footer
-        className={cn(
-          'flex flex-none items-center justify-between border-t px-4 py-2 text-[11px] sm:px-5',
-          chromeTone,
-          subtleText,
-        )}
-      >
+      <footer className="flex flex-none items-center justify-between border-t border-border bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground sm:px-5">
         <span>{t('mermaid.panHint')}</span>
-        <span className="hidden font-mono sm:inline">Esc</span>
+        <Kbd className="hidden sm:inline-flex">Esc</Kbd>
       </footer>
     </dialog>
   );

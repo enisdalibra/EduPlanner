@@ -60,17 +60,14 @@ describe("release artifact allowlist", () => {
       write(
         "THIRD_PARTY_NOTICES.txt",
         [
-          "Inter font",
+          "Geist font",
+          "Geist Mono font",
           "SIL OPEN FONT LICENSE Version 1.1",
-          "Material Symbols Rounded",
-          "Apache License",
-          "Version 2.0, January 2004",
-          "EduPlanner modifies the upstream Material Symbols Rounded font",
         ].join("\n"),
       ),
       write("assets/index-example.js"),
       write("assets/index-example.css"),
-      write("assets/inter-example.woff2"),
+      write("assets/geist-example.woff2"),
     ]);
   }
 
@@ -80,24 +77,37 @@ describe("release artifact allowlist", () => {
 
   it("includes the complete upstream font licenses in the source notice", async () => {
     const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
-    const [notices, interLicense, materialSymbolsLicense] = await Promise.all([
-      readFile(
-        join(process.cwd(), "public", "THIRD_PARTY_NOTICES.txt"),
-        "utf8",
-      ),
-      readFile(
-        join(process.cwd(), "node_modules", "@fontsource", "inter", "LICENSE"),
-        "utf8",
-      ),
-      readFile(
-        join(process.cwd(), "node_modules", "material-symbols", "LICENSE"),
-        "utf8",
-      ),
-    ]);
+    const [notices, geistLicense, geistMonoLicense] =
+      await Promise.all([
+        readFile(
+          join(process.cwd(), "public", "THIRD_PARTY_NOTICES.txt"),
+          "utf8",
+        ),
+        readFile(
+          join(
+            process.cwd(),
+            "node_modules",
+            "@fontsource-variable",
+            "geist",
+            "LICENSE",
+          ),
+          "utf8",
+        ),
+        readFile(
+          join(
+            process.cwd(),
+            "node_modules",
+            "@fontsource-variable",
+            "geist-mono",
+            "LICENSE",
+          ),
+          "utf8",
+        ),
+      ]);
     const normalizedNotices = normalize(notices);
 
-    expect(normalizedNotices).toContain(normalize(interLicense));
-    expect(normalizedNotices).toContain(normalize(materialSymbolsLicense));
+    expect(normalizedNotices).toContain(normalize(geistLicense));
+    expect(normalizedNotices).toContain(normalize(geistMonoLicense));
   });
 
   it.each([
@@ -192,7 +202,7 @@ describe("release artifact allowlist", () => {
 
   it("rejects incomplete third-party font notices", async () => {
     await writeValidArtifact();
-    await write("THIRD_PARTY_NOTICES.txt", "Inter font");
+    await write("THIRD_PARTY_NOTICES.txt", "Geist font");
 
     const result = await inspectReleaseArtifact(root);
 

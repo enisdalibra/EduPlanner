@@ -1,34 +1,64 @@
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { cn } from "@/lib/utils";
-import { useTranslation } from "@/hooks/useTranslation";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Icon } from "@/components/ui/icon";
-import { useDashboardStats } from "./hooks/useDashboardStats";
+import {
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  Calendar,
+  Check,
+  ClipboardList,
+  Clock,
+  Download,
+  FileText,
+  HardDrive,
+  History,
+  Loader2,
+  School,
+  Smile,
+  Timer,
+  Users,
+  Zap,
+} from "lucide-react";
+
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
+import {
+  useDashboardStats,
+  useDeferredChartReady,
+} from "./hooks/useDashboardStats";
 
 const TeachingStatsChart = lazy(() =>
-  import("./components/TeachingStatsChart").then(({ TeachingStatsChart }) => ({ default: TeachingStatsChart })),
+  import("./components/TeachingStatsChart").then(({ TeachingStatsChart }) => ({
+    default: TeachingStatsChart,
+  })),
 );
 
 export function DashboardView() {
   const { t, language } = useTranslation();
   const [isExporting, setIsExporting] = useState(false);
   const [chartMonths, setChartMonths] = useState<6 | 12>(6);
-  const [chartReady, setChartReady] = useState(false);
-  const { stats, teachingStats, storageUsage } = useDashboardStats(chartMonths, language);
-
-  useEffect(() => {
-    if (!stats) return;
-
-    if (typeof window.requestIdleCallback === "function") {
-      const idleId = window.requestIdleCallback(() => setChartReady(true), { timeout: 1_200 });
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timeoutId = window.setTimeout(() => setChartReady(true), 250);
-    return () => window.clearTimeout(timeoutId);
-  }, [stats]);
+  const { stats, teachingStats, storageUsage, loadError } = useDashboardStats(
+    chartMonths,
+    language,
+  );
+  const chartReady = useDeferredChartReady(Boolean(stats));
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -37,222 +67,299 @@ export function DashboardView() {
       const jsonString = await BackupService.generateExportPayload(2);
       const blob = new Blob([jsonString], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      
+
       const a = document.createElement("a");
       a.href = url;
-      a.download = `eduplanner_backup_${format(new Date(), 'yyyyMMdd_HHmm')}.json`;
+      a.download = `eduplanner_backup_${format(new Date(), "yyyyMMdd_HHmm")}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      
-      toast.success(t('settings.successExport'));
-    } catch (e) {
-      toast.error(t('settings.errorExport'));
+
+      toast.success(t("settings.successExport"));
+    } catch {
+      toast.error(t("settings.errorExport"));
     } finally {
       setIsExporting(false);
     }
   };
 
   const recentNotes = useMemo(
-    () => stats?.notes
-      ? [...stats.notes]
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-        .slice(0, 3)
-      : [],
+    () =>
+      stats?.notes
+        ? [...stats.notes]
+            .sort(
+              (a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            )
+            .slice(0, 3)
+        : [],
     [stats?.notes],
   );
-  const activeTasks = stats?.activeTasks || 0;
-  const totalClasses = stats?.classes || 0;
-  const todayClasses = stats?.todayClasses || [];
+
+  const isLoading = stats === undefined && !loadError;
+  const activeTasks = stats?.activeTasks ?? 0;
+  const totalClasses = stats?.classes ?? 0;
+  const totalStudents = stats?.students ?? 0;
+  const todayClasses = stats?.todayClasses ?? [];
 
   return (
-    <div className="flex-1 flex flex-col h-full mx-auto w-full max-w-5xl view-enter">
-      <div className="flex justify-end mb-6">
-        <button 
-          onClick={handleExport}
-          disabled={isExporting}
-          className={cn(
-            "btn btn-primary btn-sm shrink-0 cursor-pointer shadow-md",
-            isExporting && "opacity-70"
-          )}
-        >
-          <Icon name={isExporting ? 'sync' : 'download'} className={cn("w-4 h-4", isExporting && "animate-spin")} />
-          {isExporting ? t('dashboard.exporting') : t('dashboard.exportBtn')}
-        </button>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 pb-8 view-enter">
+      <PageHeader
+        title={t("dashboard.title")}
+        description={t("dashboard.desc")}
+        actions={
+          <Button onClick={handleExport} disabled={isExporting} size="sm">
+            {isExporting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="size-4" aria-hidden="true" />
+            )}
+            {isExporting ? t("dashboard.exporting") : t("dashboard.exportBtn")}
+          </Button>
+        }
+      />
 
-      {/* Row 1: Compact Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-        
-        {/* Metric 1: Active Classes */}
-        <div className="bg-gradient-to-br from-primary to-primary-hover shadow-primary-glow rounded-3xl p-5 text-white flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-white/70 uppercase tracking-wider">{t('dashboard.activeClasses')}</h4>
-              <div className="text-4xl font-extrabold mt-1">{totalClasses}</div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-white shrink-0">
-              <Icon name="school" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-white/80 font-medium">
-            {t('dashboard.yourTeach')}
-          </div>
-        </div>
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{t("common.error")}</AlertTitle>
+          <AlertDescription>{t("dashboard.loadError")}</AlertDescription>
+        </Alert>
+      )}
 
-        {/* Metric 2: Total Students */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{t('dashboard.studentData')}</h4>
-              <div className="text-4xl font-extrabold mt-1 text-text dark:text-white">{stats?.students || 0}</div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/30 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-              <Icon name="groups" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-gray-500 font-medium truncate">
-            {stats?.students && stats.classes ? t('dashboard.studentScattered', { totalClasses }) : t('dashboard.noStudentData')}
-          </div>
-        </div>
+      {/* Row 1: Neutral KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {isLoading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <Card key={idx} size="sm" className="min-h-[124px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="size-4 rounded-sm" />
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-32" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            {/* Metric 1: Active Classes */}
+            <Card size="sm" className="min-h-[124px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("dashboard.activeClasses")}
+                </CardTitle>
+                <School className="size-4 text-muted-foreground" aria-hidden="true" />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {totalClasses}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("dashboard.yourTeach")}
+                </p>
+              </CardContent>
+            </Card>
 
-        {/* Metric 3: Pending Tasks */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{t('dashboard.tasksPending')}</h4>
-              <div className="text-4xl font-extrabold mt-1 text-text dark:text-white">{activeTasks}</div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/30 flex items-center justify-center text-rose-500 dark:text-rose-400 shrink-0">
-              <Icon name="assignment_late" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-[11px] text-gray-500 font-medium">
-            {activeTasks > 0 ? (language === 'id' ? 'Selesaikan tugas kalender Anda' : 'Complete your calendar tasks') : (language === 'id' ? 'Semua tugas telah selesai' : 'All tasks completed')}
-          </div>
-        </div>
+            {/* Metric 2: Total Students */}
+            <Card size="sm" className="min-h-[124px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("dashboard.studentData")}
+                </CardTitle>
+                <Users className="size-4 text-muted-foreground" aria-hidden="true" />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {totalStudents}
+                </div>
+                <p className="truncate text-xs text-muted-foreground">
+                  {totalStudents > 0 && totalClasses > 0
+                    ? t("dashboard.studentScattered", { totalClasses })
+                    : t("dashboard.noStudentData")}
+                </p>
+              </CardContent>
+            </Card>
 
-        {/* Metric 4: Browser Storage */}
-        <div className="panel flex flex-col justify-between min-h-[120px]">
-          <div className="flex justify-between items-start">
-            <div>
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">{t('dashboard.localStorageStr')}</h4>
-              <div className="text-2xl font-bold mt-1 text-text dark:text-white">{storageUsage.used}</div>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-gray-50 dark:bg-gray-700/50 flex items-center justify-center text-gray-500 shrink-0">
-              <Icon name="database" className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <div className="flex justify-between text-[9px] font-bold text-gray-400">
-              <span>{t('dashboard.browserIndexedDbStr')}</span>
-              <span className="text-primary">{storageUsage.percent}%</span>
-            </div>
-            <div className="w-full bg-gray-100 dark:bg-gray-700 h-1.5 rounded-full overflow-hidden">
-              <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${storageUsage.percent}%` }}></div>
-            </div>
-          </div>
-        </div>
+            {/* Metric 3: Pending Tasks */}
+            <Card size="sm" className="min-h-[124px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("dashboard.tasksPending")}
+                </CardTitle>
+                <ClipboardList
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-1">
+                <div className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {activeTasks}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {activeTasks > 0
+                    ? t("dashboard.tasksPendingHint")
+                    : t("dashboard.tasksAllDoneHint")}
+                </p>
+              </CardContent>
+            </Card>
 
+            {/* Metric 4: Browser Storage */}
+            <Card size="sm" className="min-h-[124px] justify-between">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {t("dashboard.localStorageStr")}
+                </CardTitle>
+                <HardDrive
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                <div className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                  {storageUsage.used}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{t("dashboard.browserIndexedDbStr")}</span>
+                    <span className="font-medium text-foreground tabular-nums">
+                      {storageUsage.percent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                      style={{ width: `${Math.min(storageUsage.percent, 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* Row 2: Today's Schedule & Quick Access */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
-        
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Upcoming Classes Today */}
-        <div className="lg:col-span-5 panel flex flex-col min-h-[380px]">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2">
-              <Icon name="calendar_today" className="w-5 h-5 text-primary" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">{t('dashboard.upcomingClassesToday')}</h3>
-            </div>
+        <Card className="flex min-h-[360px] flex-col lg:col-span-5">
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <Calendar className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t("dashboard.upcomingClassesToday")}
+            </CardTitle>
             {todayClasses.length > 0 && (
-              <span className="text-[10px] font-extrabold bg-primary/10 text-primary px-3 py-1 rounded-full">
-                {todayClasses.length} {language === 'id' ? 'Kelas' : 'Classes'}
-              </span>
+              <CardAction>
+                <Badge variant="secondary" className="tabular-nums">
+                  {t("dashboard.classesCount", { count: todayClasses.length })}
+                </Badge>
+              </CardAction>
             )}
-          </div>
-          
-          <div className="space-y-4 flex-1 overflow-y-auto pr-1">
-            {todayClasses.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-sm py-16 text-center">
-                <div className="w-16 h-16 bg-sky-50 dark:bg-sky-950/30 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 mb-4 shrink-0">
-                  <Icon name="sentiment_satisfied" className="text-[36px]" />
+          </CardHeader>
+
+          <CardContent className="flex flex-1 flex-col overflow-y-auto pt-0">
+            {isLoading ? (
+              <div className="space-y-3 py-2">
+                <Skeleton className="h-20 w-full rounded-lg" />
+                <Skeleton className="h-20 w-full rounded-lg" />
+              </div>
+            ) : todayClasses.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+                  <Smile className="size-6" aria-hidden="true" />
                 </div>
-                <p className="font-semibold text-gray-600 dark:text-gray-300 max-w-[240px] text-balance">
-                  {t('dashboard.noUpcomingClasses')}
+                <p className="max-w-[240px] text-sm font-medium text-muted-foreground text-balance">
+                  {t("dashboard.noUpcomingClasses")}
                 </p>
               </div>
             ) : (
-              <div className="relative border-l-2 border-dashed border-gray-200 dark:border-gray-700 ml-3 pl-6 py-2 space-y-6">
+              <div className="relative ml-2 space-y-4 border-l border-dashed border-border py-1 pl-5">
                 {todayClasses.map(({ schedule, class: cls, subject, status }) => {
-                  const isOngoing = status === 'ongoing';
-                  const isFinished = status === 'finished';
-                  
-                  return (
-                    <div key={schedule.id} className={cn(
-                      "relative group transition-all",
-                      isFinished && "opacity-60"
-                    )}>
-                      {/* Timeline Dot Indicator */}
-                      <span className={cn(
-                        "absolute -left-[33px] top-1.5 w-4 h-4 rounded-full border-2 border-white dark:border-gray-800 flex items-center justify-center z-10",
-                        isOngoing ? "bg-emerald-500 ring-4 ring-emerald-500/20" : 
-                        isFinished ? "bg-gray-400" : "bg-primary"
-                      )}>
-                        {isOngoing && <span className="absolute w-2 h-2 rounded-full bg-white animate-ping" />}
-                      </span>
+                  const isOngoing = status === "ongoing";
+                  const isFinished = status === "finished";
 
-                      {/* Class Card */}
-                      <div className={cn(
-                        "p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4",
-                        isOngoing ? "bg-emerald-500/5 border-emerald-500/30 shadow-md shadow-emerald-500/5 ring-1 ring-emerald-500/20" : 
-                        "bg-gray-50/50 dark:bg-gray-800/30 border-gray-100 dark:border-gray-700/50 hover:border-gray-200 dark:hover:border-gray-700"
-                      )}>
-                        <div className="flex-1 min-w-0 text-left">
-                          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                            {/* Time Range */}
-                            <span className="text-xs font-mono font-bold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-md">
+                  return (
+                    <div
+                      key={schedule.id}
+                      className={cn(
+                        "relative transition-opacity",
+                        isFinished && "opacity-65",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute top-4 -left-[25px] size-2.5 rounded-full border-2 border-card",
+                          isOngoing
+                            ? "bg-success"
+                            : isFinished
+                              ? "bg-muted-foreground/50"
+                              : "bg-primary",
+                        )}
+                      />
+
+                      <div
+                        className={cn(
+                          "flex flex-col justify-between gap-3 rounded-lg border p-3.5 transition-colors sm:flex-row sm:items-center",
+                          isOngoing
+                            ? "border-success/35 bg-success/5"
+                            : "border-border bg-muted/30 hover:bg-muted/50",
+                        )}
+                      >
+                        <div className="min-w-0 flex-1 space-y-1 text-left">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
                               {schedule.startTime} - {schedule.endTime}
                             </span>
-
-                            {/* Status Badge */}
-                            <span className={cn(
-                              "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border",
-                              isOngoing ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" :
-                              isFinished ? "bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700" :
-                              "bg-primary/10 text-primary border-primary/20"
-                            )}>
-                              {isOngoing ? t('dashboard.ongoing') : isFinished ? t('dashboard.finished') : t('dashboard.upcoming')}
-                            </span>
+                            <Badge
+                              variant={
+                                isOngoing
+                                  ? "success"
+                                  : isFinished
+                                    ? "secondary"
+                                    : "outline"
+                              }
+                            >
+                              {isOngoing
+                                ? t("dashboard.ongoing")
+                                : isFinished
+                                  ? t("dashboard.finished")
+                                  : t("dashboard.upcoming")}
+                            </Badge>
                           </div>
 
-                          <h4 className="text-sm font-extrabold text-text dark:text-white truncate">
+                          <p className="truncate text-sm font-semibold text-foreground">
                             {cls.name}
-                          </h4>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5 font-medium">
-                            {subject?.name || t('classDetail.noSubject')}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {subject?.name || t("classDetail.noSubject")}
                           </p>
                         </div>
 
-                        {/* Action Link/Button */}
-                        <div className="shrink-0 flex items-center justify-end">
+                        <div className="flex shrink-0 items-center justify-end">
                           {isFinished ? (
-                            <div className="text-emerald-500 flex items-center gap-1 text-xs font-bold bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-                              <Icon name="check" className="w-3.5 h-3.5" />
-                              {t('dashboard.finished')}
-                            </div>
+                            <Badge variant="success">
+                              <Check className="size-3" aria-hidden="true" />
+                              {t("dashboard.finished")}
+                            </Badge>
                           ) : (
-                            <Link 
-                              to={`/classes/${cls.id}`} 
-                              className={cn(
-                                "btn btn-sm text-[11px] font-bold rounded-full py-1.5 px-4 flex items-center gap-1.5 cursor-pointer",
-                                isOngoing ? "btn-primary shadow-emerald-500/10" : "btn-ghost"
-                              )}
+                            <Link
+                              to={`/classes/${cls.id}`}
+                              className={buttonVariants({
+                                variant: isOngoing ? "default" : "outline",
+                                size: "xs",
+                              })}
                             >
-                              <Icon name={isOngoing ? 'timer' : 'arrow_forward'} className="w-3.5 h-3.5" />
-                              {isOngoing ? t('dashboard.openClass') : (language === 'id' ? 'Lihat' : 'View')}
+                              {isOngoing ? (
+                                <Timer className="size-3.5" aria-hidden="true" />
+                              ) : (
+                                <ArrowRight className="size-3.5" aria-hidden="true" />
+                              )}
+                              {isOngoing
+                                ? t("dashboard.openClass")
+                                : t("dashboard.viewClass")}
                             </Link>
                           )}
                         </div>
@@ -262,173 +369,238 @@ export function DashboardView() {
                 })}
               </div>
             )}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
         {/* Quick Entry Access */}
-        <div className="lg:col-span-7 panel flex flex-col min-h-[380px]">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2">
-              <Icon name="bolt" className="w-5 h-5 text-primary" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">{t('dashboard.quickAccess')}</h3>
-            </div>
-            <div className="flex gap-4">
-              <div className="flex items-center gap-1"><span className="w-2 h-2 bg-primary rounded-full"></span><span className="text-[10px] text-gray-500">{t('dashboard.main')}</span></div>
-              <div className="flex items-center gap-1"><span className="w-2 h-2 bg-gray-300 rounded-full"></span><span className="text-[10px] text-gray-500">{t('dashboard.others')}</span></div>
-            </div>
-          </div>
-          <div className="flex-1 flex items-end gap-2 sm:gap-6 px-2 sm:px-4">
-            <Link to="/attendance" className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-              <div className="w-full flex gap-1 items-end h-36 group-hover:opacity-80 transition-opacity">
-                <div className="bg-primary w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.attendance.main || 0, 5)}%` }}></div>
-                <div className="bg-gray-200 dark:bg-gray-700 w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.attendance.other || 0, 2)}%` }}></div>
+        <Card className="flex min-h-[360px] flex-col lg:col-span-7">
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <Zap className="size-4 text-muted-foreground" aria-hidden="true" />
+              {t("dashboard.quickAccess")}
+            </CardTitle>
+            <CardAction>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-chart-2" />
+                  {t("dashboard.main")}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-muted-foreground/30" />
+                  {t("dashboard.others")}
+                </span>
               </div>
-              <span className="text-[10px] font-bold text-gray-400 uppercase text-center">{t('dashboard.fillAttendance')}</span>
-            </Link>
-            <Link to="/grades" className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-              <div className="w-full flex gap-1 items-end h-36 group-hover:opacity-80 transition-opacity">
-                <div className="bg-primary w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.grades.main || 0, 5)}%` }}></div>
-                <div className="bg-gray-200 dark:bg-gray-700 w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.grades.other || 0, 2)}%` }}></div>
-              </div>
-              <span className="text-[10px] font-bold text-gray-400 uppercase text-center">{t('dashboard.inputGrades')}</span>
-            </Link>
-            <Link to="/calendar" className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-              <div className="w-full flex gap-1 items-end h-36 group-hover:opacity-80 transition-opacity">
-                <div className="bg-primary w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.tasks.main || 0, 5)}%` }}></div>
-                <div className="bg-gray-200 dark:bg-gray-700 w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.tasks.other || 0, 2)}%` }}></div>
-              </div>
-              <span className="text-[10px] font-bold text-gray-400 uppercase text-center">{t('dashboard.viewSchedule')}</span>
-            </Link>
-            <Link to="/materials" className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-              <div className="w-full flex gap-1 items-end h-36 group-hover:opacity-80 transition-opacity">
-                <div className="bg-primary w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.notes.main || 0, 5)}%` }}></div>
-                <div className="bg-gray-200 dark:bg-gray-700 w-full transition-all duration-500 rounded-t-xl" style={{ height: `${Math.max(stats?.bars.notes.other || 0, 2)}%` }}></div>
-              </div>
-              <span className="text-[10px] font-bold text-gray-400 uppercase text-center">{t('sidebar.materials')}</span>
-            </Link>
-          </div>
-        </div>
+            </CardAction>
+          </CardHeader>
 
+          <CardContent className="flex flex-1 items-end gap-3 pt-2 sm:gap-6">
+            {[
+              {
+                to: "/attendance",
+                main: stats?.bars.attendance.main ?? 0,
+                other: stats?.bars.attendance.other ?? 0,
+                label: t("dashboard.fillAttendance"),
+              },
+              {
+                to: "/grades",
+                main: stats?.bars.grades.main ?? 0,
+                other: stats?.bars.grades.other ?? 0,
+                label: t("dashboard.inputGrades"),
+              },
+              {
+                to: "/calendar",
+                main: stats?.bars.tasks.main ?? 0,
+                other: stats?.bars.tasks.other ?? 0,
+                label: t("dashboard.viewSchedule"),
+              },
+              {
+                to: "/materials",
+                main: stats?.bars.notes.main ?? 0,
+                other: stats?.bars.notes.other ?? 0,
+                label: t("sidebar.materials"),
+              },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="group flex h-full flex-1 flex-col items-center justify-end gap-2.5 rounded-lg p-1.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex h-40 w-full items-end gap-1.5">
+                  <div
+                    className="w-full rounded-t-md bg-chart-2 transition-all duration-300 group-hover:opacity-85"
+                    style={{ height: `${Math.max(item.main, 6)}%` }}
+                  />
+                  <div
+                    className="w-full rounded-t-md bg-muted transition-all duration-300 group-hover:bg-muted-foreground/25"
+                    style={{ height: `${Math.max(item.other, 4)}%` }}
+                  />
+                </div>
+                <span className="text-center text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                  {item.label}
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Row 3: Teaching Hours Analytics & Quick Notes */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-6">
-        
+      {/* Row 3: Teaching Hours Analytics & Recent Notes */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Teaching Hours Analytics */}
-        <div className="lg:col-span-7 panel flex flex-col min-h-[380px]">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <div>
-              <div className="flex items-center gap-2">
-                <Icon name="bar_chart" className="w-5 h-5 text-primary" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">{t('dashboard.teachingHoursTitle')}</h3>
-              </div>
-              <p className="text-[11px] text-gray-500 mt-0.5 font-medium">{t('dashboard.teachingHoursDesc')}</p>
-            </div>
-            
-            {/* Capsule period selector */}
-            <div className="flex p-0.5 bg-gray-100 dark:bg-gray-800 rounded-full border border-gray-200/50 dark:border-gray-700/50 shrink-0">
-              <button
-                onClick={() => setChartMonths(6)}
-                className={cn(
-                  "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 cursor-pointer",
-                  chartMonths === 6
-                    ? "bg-white dark:bg-gray-700 text-primary shadow-sm"
-                    : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
-                )}
+        <Card className="flex min-h-[380px] flex-col lg:col-span-7">
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <BarChart3
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              {t("dashboard.teachingHoursTitle")}
+            </CardTitle>
+            <CardDescription>{t("dashboard.teachingHoursDesc")}</CardDescription>
+            <CardAction>
+              <Tabs
+                value={String(chartMonths)}
+                onValueChange={(value) => setChartMonths(value === "12" ? 12 : 6)}
               >
-                {t('dashboard.sixMonths')}
-              </button>
-              <button
-                onClick={() => setChartMonths(12)}
-                className={cn(
-                  "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 cursor-pointer",
-                  chartMonths === 12
-                    ? "bg-white dark:bg-gray-700 text-primary shadow-sm"
-                    : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
-                )}
-              >
-                {t('dashboard.twelveMonths')}
-              </button>
-            </div>
-          </div>
+                <TabsList>
+                  <TabsTrigger value="6" className="text-xs">
+                    {t("dashboard.sixMonths")}
+                  </TabsTrigger>
+                  <TabsTrigger value="12" className="text-xs">
+                    {t("dashboard.twelveMonths")}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </CardAction>
+          </CardHeader>
 
-          {/* Aggregated Hours & Sessions Summary */}
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="bg-gray-50/50 dark:bg-gray-800/30 border border-gray-100 dark:border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                <Icon name="schedule" className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-lg font-black text-text dark:text-white leading-none">
-                  {teachingStats.totalHours} <span className="text-[10px] font-bold text-gray-500 uppercase">{t('dashboard.hours')}</span>
+          <CardContent className="flex flex-1 flex-col gap-5 pt-0">
+            {/* Aggregated Hours & Sessions Summary */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("dashboard.totalHours")}
+                  </span>
+                  <div className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {teachingStats.totalHours}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("dashboard.hours")}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">{t('dashboard.totalHours')}</span>
+                <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
               </div>
-            </div>
 
-            <div className="bg-gray-50/50 dark:bg-gray-800/30 border border-gray-100 dark:border-gray-700/50 rounded-2xl p-4 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-secondary/15 flex items-center justify-center text-secondary shrink-0">
-                <Icon name="history" className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-lg font-black text-text dark:text-white leading-none">
-                  {teachingStats.totalSessions} <span className="text-[10px] font-bold text-gray-500 uppercase">{t('dashboard.sessionsUnit')}</span>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("dashboard.totalSessions")}
+                  </span>
+                  <div className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
+                    {teachingStats.totalSessions}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("dashboard.sessionsUnit")}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">{t('dashboard.totalSessions')}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Area Chart Container */}
-          <div className="flex-1 min-h-[180px]">
-            {chartReady ? (
-              <Suspense fallback={<div className="h-full rounded-2xl bg-gray-100/70 dark:bg-gray-800/50 animate-pulse" />}>
-                <TeachingStatsChart
-                  data={teachingStats.chartData}
-                  emptyLabel={t('common.empty')}
-                  hoursLabel={t('dashboard.hours')}
-                  titleLabel={t('dashboard.teachingHoursTitle')}
+                <History
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
                 />
-              </Suspense>
-            ) : (
-              <div className="h-full rounded-2xl bg-gray-100/70 dark:bg-gray-800/50 animate-pulse" aria-hidden="true" />
-            )}
-          </div>
-        </div>
-
-        {/* Quick Notes */}
-        <div className="lg:col-span-5 panel flex flex-col min-h-[380px] overflow-hidden">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2">
-              <Icon name="description" className="w-5 h-5 text-primary" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">{t('dashboard.recentNotes')}</h3>
+              </div>
             </div>
-            <Link to="/materials">
-              <Icon name="arrow_forward" className="w-4 h-4 text-gray-400 hover:text-primary transition-colors" />
-            </Link>
-          </div>
-          <div className="space-y-4 flex-1 overflow-y-auto pr-1">
-            {recentNotes.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-sm py-16 text-center">
-                <div className="w-16 h-16 bg-gray-50 dark:bg-gray-700/50 rounded-full flex items-center justify-center text-gray-400 mb-4 shrink-0">
-                  <Icon name="event_note" className="text-[36px]" />
+
+            <Separator />
+
+            {/* Area Chart Container */}
+            <div className="min-h-[220px] flex-1">
+              {loadError ? (
+                <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+                  {t("common.empty")}
                 </div>
-                <p className="font-semibold text-gray-500">{t('dashboard.noNotes')}</p>
+              ) : chartReady ? (
+                <Suspense fallback={<Skeleton className="h-[220px] w-full rounded-lg" />}>
+                  <TeachingStatsChart
+                    data={teachingStats.chartData}
+                    emptyLabel={t("common.empty")}
+                    hoursLabel={t("dashboard.hours")}
+                    titleLabel={t("dashboard.teachingHoursTitle")}
+                  />
+                </Suspense>
+              ) : (
+                <Skeleton className="h-[220px] w-full rounded-lg" aria-hidden="true" />
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Recent Notes */}
+        <Card className="flex min-h-[380px] flex-col overflow-hidden lg:col-span-5">
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <FileText
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              {t("dashboard.recentNotes")}
+            </CardTitle>
+            <CardAction>
+              <Link
+                to="/materials"
+                aria-label={t("dashboard.seeAllDesc")}
+                className={buttonVariants({ variant: "ghost", size: "icon-xs" })}
+              >
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </CardAction>
+          </CardHeader>
+
+          <CardContent className="flex flex-1 flex-col overflow-y-auto pt-0">
+            {isLoading ? (
+              <div className="space-y-3 py-2">
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-14 w-full rounded-lg" />
+              </div>
+            ) : recentNotes.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                <div className="mb-3 flex size-12 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+                  <FileText className="size-6" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {t("dashboard.noNotes")}
+                </p>
               </div>
             ) : (
-              recentNotes.map((note, i) => (
-                <div key={note.id} className={cn(
-                  "border-l-4 pl-3 py-1 text-left",
-                  i === 0 ? 'border-primary' : 'border-secondary'
-                )}>
-                  <p className="text-sm font-semibold text-text dark:text-white">{note.title}</p>
-                  <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">{note.content}</p>
-                </div>
-              ))
+              <div className="divide-y divide-border">
+                {recentNotes.map((note, idx) => (
+                  <Link
+                    key={note.id}
+                    to={`/materials/${note.id}/view`}
+                    className="group block py-3.5 first:pt-0 last:pb-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div
+                      className={cn(
+                        "border-l-2 pl-3 text-left transition-colors",
+                        idx === 0
+                          ? "border-primary"
+                          : "border-border group-hover:border-muted-foreground",
+                      )}
+                    >
+                      <p className="truncate text-sm font-medium text-foreground group-hover:text-primary">
+                        {note.title}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+                        {note.content}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
             )}
-          </div>
-        </div>
-
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

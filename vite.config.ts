@@ -58,8 +58,8 @@ export default defineConfig(({ command }) => ({
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#F8FAFC',
-        theme_color: '#2563EB',
+        background_color: '#FFFFFF',
+        theme_color: '#1447E6',
         categories: ['education', 'productivity'],
         prefer_related_applications: false,
         icons: [

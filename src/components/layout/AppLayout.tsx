@@ -7,8 +7,8 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useAutoSync } from "@/hooks/useAutoSync";
 import { useNotificationScheduler } from "@/hooks/useNotificationScheduler";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useUiStore } from "@/store/uiStore";
-import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { RouteLoader } from "@/components/ui/RouteLoader";
 
@@ -16,32 +16,33 @@ export function AppLayout() {
   useKeyboardShortcuts();
   useAutoSync();
   useNotificationScheduler();
+
   const sidebarCollapsed = useUiStore((state) => state.sidebarCollapsed);
+  const setSidebarCollapsed = useUiStore((state) => state.setSidebarCollapsed);
 
   return (
     <TooltipProvider delay={200}>
-      <div className="min-h-screen bg-background dark:bg-gray-900 flex text-text dark:text-white">
+      <SidebarProvider
+        open={!sidebarCollapsed}
+        onOpenChange={(open) => setSidebarCollapsed(!open)}
+      >
         <Sidebar />
-        
-        <div className={cn("flex-1 flex flex-col min-w-0 transition-all duration-200 ease-in-out", sidebarCollapsed ? "md:pl-20" : "md:pl-64")}>
+        <SidebarInset className="min-w-0 overflow-x-clip">
           <Topbar />
-          
-          <main className="flex-1 flex flex-col overflow-hidden">
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-              <div className="mx-auto max-w-7xl">
-                <ErrorBoundary>
-                  <div className="view-enter">
-                    <Suspense fallback={<RouteLoader />}>
-                      <Outlet />
-                    </Suspense>
-                  </div>
-                </ErrorBoundary>
-              </div>
+          <div className="flex flex-1 flex-col overflow-y-auto p-4 md:p-6 lg:p-8">
+            <div className="mx-auto w-full max-w-7xl flex-1">
+              <ErrorBoundary>
+                <div className="view-enter">
+                  <Suspense fallback={<RouteLoader />}>
+                    <Outlet />
+                  </Suspense>
+                </div>
+              </ErrorBoundary>
             </div>
-          </main>
-        </div>
-        <Toaster position="bottom-right" className="toast" />
-      </div>
+          </div>
+        </SidebarInset>
+        <Toaster position="bottom-right" />
+      </SidebarProvider>
     </TooltipProvider>
   );
 }

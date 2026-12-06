@@ -18,7 +18,7 @@ describe('mermaidRenderer', () => {
     clearMermaidCache();
   });
 
-  it('builds CSP-compliant Light and Dark base theme configs using Inter font', async () => {
+  it('builds CSP-compliant Light and Dark base theme configs using Geist font and base-vega palette', async () => {
     const { getMermaidConfig } = await import('@/lib/mermaidRenderer');
 
     const light = getMermaidConfig(false);
@@ -26,20 +26,20 @@ describe('mermaidRenderer', () => {
     expect(light.securityLevel).toBe('strict');
     expect(light.suppressErrorRendering).toBe(true);
     expect(light.theme).toBe('base');
-    expect(light.fontFamily).toContain('Inter');
+    expect(light.fontFamily).toContain('Geist');
     expect(light.themeVariables?.darkMode).toBe(false);
-    expect(light.themeVariables?.primaryBorderColor).toBe('#6246ea');
-    expect(light.themeVariables?.textColor).toBe('#2b2c34');
+    expect(light.themeVariables?.primaryBorderColor).toBe('#1447e6');
+    expect(light.themeVariables?.textColor).toBe('#0a0a0a');
 
     const dark = getMermaidConfig(true);
     expect(dark.startOnLoad).toBe(false);
     expect(dark.securityLevel).toBe('strict');
     expect(dark.suppressErrorRendering).toBe(true);
     expect(dark.theme).toBe('base');
-    expect(dark.fontFamily).toContain('Inter');
+    expect(dark.fontFamily).toContain('Geist');
     expect(dark.themeVariables?.darkMode).toBe(true);
-    expect(dark.themeVariables?.background).toBe('#1f2937');
-    expect(dark.themeVariables?.textColor).toBe('#f9fafb');
+    expect(dark.themeVariables?.background).toBe('#171717');
+    expect(dark.themeVariables?.textColor).toBe('#fafafa');
   });
 
   it('renders SVG with initialized theme config, caches by theme + source, and scopes DOM IDs per instance', async () => {

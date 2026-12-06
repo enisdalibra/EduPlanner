@@ -1,32 +1,39 @@
-import { useEffect, useMemo, useState } from "react";
-import { format } from "date-fns";
-import { enUS, id as localeId } from "date-fns/locale";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Icon } from "@/components/ui/icon";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/utils";
+import { useEffect, useMemo, useState } from "react"
+import { format } from "date-fns"
+import { enUS, id as localeId } from "date-fns/locale"
+import { Calendar as CalendarIcon } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { useTranslation } from "@/hooks/useTranslation"
+import { cn } from "@/lib/utils"
 
 interface DatePickerProps {
-  value: string; // Format "yyyy-MM-dd"
-  onChange: (value: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  clearable?: boolean;
-  className?: string;
+  value: string // Format "yyyy-MM-dd"
+  onChange: (value: string) => void
+  placeholder?: string
+  disabled?: boolean
+  clearable?: boolean
+  className?: string
 }
 
 function parseLocalDate(value: string): Date | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return undefined;
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const date = new Date(year, month, day);
-  return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return undefined
+  const year = Number(match[1])
+  const month = Number(match[2]) - 1
+  const day = Number(match[3])
+  const date = new Date(year, month, day)
+  return date.getFullYear() === year &&
+    date.getMonth() === month &&
+    date.getDate() === day
     ? date
-    : undefined;
+    : undefined
 }
 
 export function DatePicker({
@@ -37,30 +44,32 @@ export function DatePicker({
   clearable = true,
   className,
 }: DatePickerProps) {
-  const { t, language } = useTranslation();
-  const locale = language === "id" ? localeId : enUS;
-  const [isOpen, setIsOpen] = useState(false);
-  const [draftDate, setDraftDate] = useState<Date | undefined>();
-  const [visibleMonth, setVisibleMonth] = useState(new Date());
-  const selectedDate = useMemo(() => parseLocalDate(value), [value]);
-  const displayValue = selectedDate ? format(selectedDate, "PP", { locale }) : "";
+  const { t, language } = useTranslation()
+  const locale = language === "id" ? localeId : enUS
+  const [isOpen, setIsOpen] = useState(false)
+  const [draftDate, setDraftDate] = useState<Date | undefined>()
+  const [visibleMonth, setVisibleMonth] = useState(new Date())
+  const selectedDate = useMemo(() => parseLocalDate(value), [value])
+  const displayValue = selectedDate
+    ? format(selectedDate, "PP", { locale })
+    : ""
 
   useEffect(() => {
-    if (!isOpen) return;
-    const initialDate = selectedDate ?? new Date();
-    setDraftDate(selectedDate);
-    setVisibleMonth(initialDate);
-  }, [isOpen, selectedDate]);
+    if (!isOpen) return
+    const initialDate = selectedDate ?? new Date()
+    setDraftDate(selectedDate)
+    setVisibleMonth(initialDate)
+  }, [isOpen, selectedDate])
 
   const handleConfirm = () => {
-    if (draftDate) onChange(format(draftDate, "yyyy-MM-dd"));
-    setIsOpen(false);
-  };
+    if (draftDate) onChange(format(draftDate, "yyyy-MM-dd"))
+    setIsOpen(false)
+  }
 
   const handleClear = () => {
-    onChange("");
-    setIsOpen(false);
-  };
+    onChange("")
+    setIsOpen(false)
+  }
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -72,33 +81,38 @@ export function DatePicker({
             disabled={disabled}
             aria-label={displayValue || placeholder || t("datePicker.selectDate")}
             className={cn(
-              "relative h-10 w-full justify-start rounded-xl border border-slate-200 bg-gray-50 pl-9 pr-3 text-left font-normal text-slate-800 dark:border-gray-600 dark:bg-gray-700 dark:text-slate-200",
-              !value && "text-slate-400 dark:text-slate-500",
-              className,
+              "relative h-9 w-full justify-start rounded-md border-input bg-transparent pl-9 pr-3 text-left font-normal text-foreground dark:bg-input/30",
+              !value && "text-muted-foreground",
+              className
             )}
           />
         }
       >
-        <Icon name="calendar_today" className="absolute left-3 top-3 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
-        <span className="truncate">{displayValue || placeholder || t("datePicker.selectDate")}</span>
+        <CalendarIcon
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="truncate">
+          {displayValue || placeholder || t("datePicker.selectDate")}
+        </span>
       </PopoverTrigger>
 
       <PopoverContent
         align="center"
         sideOffset={8}
-        className="w-[328px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-[28px] border-0 bg-slate-50 p-0 shadow-2xl dark:bg-slate-800 z-[110]"
+        className="z-[110] w-[320px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-lg"
       >
-        <div className="bg-primary/15 px-6 pb-5 pt-5 dark:bg-primary/25">
-          <p className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+        <div className="border-b border-border bg-muted/50 px-5 py-4">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">
             {t("datePicker.selectDate")}
           </p>
-          <p className="text-[30px] font-medium leading-tight tracking-tight text-primary dark:text-white">
+          <p className="font-heading text-2xl leading-tight font-semibold tracking-tight text-foreground">
             {draftDate
               ? format(draftDate, "EEE, d MMM", { locale })
               : t("datePicker.noDateSelected")}
           </p>
           {draftDate && (
-            <p className="mt-1 text-sm font-medium text-slate-500 dark:text-slate-300">
+            <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
               {format(draftDate, "yyyy")}
             </p>
           )}
@@ -114,36 +128,54 @@ export function DatePicker({
           startMonth={new Date(2000, 0)}
           endMonth={new Date(2100, 11)}
           locale={locale}
-          className="w-full rounded-none border-0 bg-transparent px-4 pb-2 pt-4 shadow-none dark:bg-transparent [--cell-size:--spacing(9)]"
+          className="w-full rounded-none border-0 bg-transparent px-3 pt-3 pb-2 shadow-none [--cell-size:--spacing(9)]"
         />
 
-        <div className="flex items-center gap-1 px-4 pb-4 pt-1">
+        <div className="flex items-center gap-1 border-t border-border bg-muted/30 px-3 py-2.5">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="text-slate-600 dark:text-slate-300"
+            className="text-muted-foreground hover:text-foreground"
             onClick={() => {
-              const today = new Date();
-              setDraftDate(today);
-              setVisibleMonth(today);
+              const today = new Date()
+              setDraftDate(today)
+              setVisibleMonth(today)
             }}
           >
             {t("datePicker.today")}
           </Button>
           {clearable && (
-            <Button type="button" variant="ghost" size="sm" className="text-slate-500" onClick={handleClear}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={handleClear}
+            >
               {t("common.clear")}
             </Button>
           )}
-          <Button type="button" variant="ghost" size="sm" className="ml-auto text-primary" onClick={() => setIsOpen(false)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setIsOpen(false)}
+          >
             {t("common.cancel")}
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="text-primary" disabled={!draftDate} onClick={handleConfirm}>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={!draftDate}
+            onClick={handleConfirm}
+          >
             OK
           </Button>
         </div>
       </PopoverContent>
     </Popover>
-  );
+  )
 }

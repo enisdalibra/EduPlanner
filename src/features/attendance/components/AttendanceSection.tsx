@@ -1,18 +1,57 @@
-import { useCallback, useState, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { format } from "date-fns";
 import type { Locale } from "date-fns";
 import { id as localeId, enUS as localeEn } from "date-fns/locale";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
+import {
+  AlertCircle,
+  BarChart3,
+  CalendarCheck2,
+  CalendarX2,
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  Loader2,
+  Save,
+  Stethoscope,
+  Users,
+  XCircle,
+} from "lucide-react";
+
 import { db } from "@/db/database";
 import { getSubjectsForClass } from "@/lib/subjectRelations";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid } from "recharts";
 import { useTranslation } from "@/hooks/useTranslation";
-import { Skeleton } from "@/components/ui/skeleton";
-
+import { cn } from "@/lib/utils";
+import type { AttendanceStatus } from "@/services/AttendanceService";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -21,8 +60,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAttendanceEditor } from "../hooks/useAttendanceEditor";
 
 interface AttendanceSectionProps {
@@ -34,7 +72,58 @@ interface AttendanceSectionProps {
   embedded?: boolean;
 }
 
-export function AttendanceSection({ classId, readOnly = false, embedded = false }: AttendanceSectionProps) {
+const STATUS_META: Record<
+  AttendanceStatus,
+  {
+    labelKey: string;
+    shortKey: string;
+    icon: typeof CheckCircle2;
+    colorVar: string;
+    badgeVariant: "success" | "warning" | "secondary" | "destructive";
+    iconClass: string;
+  }
+> = {
+  hadir: {
+    labelKey: "attendancePage.statusPresent",
+    shortKey: "attendancePage.shortPresent",
+    icon: CheckCircle2,
+    colorVar: "var(--success)",
+    badgeVariant: "success",
+    iconClass: "text-success",
+  },
+  sakit: {
+    labelKey: "attendancePage.statusSick",
+    shortKey: "attendancePage.shortSick",
+    icon: Stethoscope,
+    colorVar: "var(--warning)",
+    badgeVariant: "warning",
+    iconClass: "text-warning",
+  },
+  izin: {
+    labelKey: "attendancePage.statusExcused",
+    shortKey: "attendancePage.shortExcused",
+    icon: FileText,
+    colorVar: "var(--muted-foreground)",
+    badgeVariant: "secondary",
+    iconClass: "text-muted-foreground",
+  },
+  alpa: {
+    labelKey: "attendancePage.statusAbsent",
+    shortKey: "attendancePage.shortAbsent",
+    icon: XCircle,
+    colorVar: "var(--destructive)",
+    badgeVariant: "destructive",
+    iconClass: "text-destructive",
+  },
+};
+
+const STATUS_ORDER: AttendanceStatus[] = ["hadir", "sakit", "izin", "alpa"];
+
+export function AttendanceSection({
+  classId,
+  readOnly = false,
+  embedded = false,
+}: AttendanceSectionProps) {
   const [date, setDate] = useState<Date>(new Date());
   const [selectedClassId, setSelectedClassId] = useState<string>(classId ?? "");
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("none");
@@ -46,13 +135,12 @@ export function AttendanceSection({ classId, readOnly = false, embedded = false 
 
   const classes = useLiveQuery(
     () => (classId ? [] : db.classes.filter((cls) => !cls.archivedAt).toArray()),
-    [classId]
+    [classId],
   );
   const subjects = useLiveQuery(() => db.subjects.toArray());
   const enrollments = useLiveQuery(() => db.classEnrollments.toArray());
   const formattedDate = format(date, "yyyy-MM-dd");
 
-  // Query all attendance records for the active class to build the recap table
   const allClassAttendances = useLiveQuery(async () => {
     if (!activeClassId) return [];
     if (selectedSubjectId !== "none") {
@@ -61,23 +149,20 @@ export function AttendanceSection({ classId, readOnly = false, embedded = false 
         .equals(activeClassId)
         .filter((a) => a.subjectId === selectedSubjectId)
         .toArray();
-    } else {
-      const records = await db.attendances
-        .where("classId")
-        .equals(activeClassId)
-        .toArray();
-      return records.filter((a) => !a.subjectId);
     }
+    const records = await db.attendances
+      .where("classId")
+      .equals(activeClassId)
+      .toArray();
+    return records.filter((a) => !a.subjectId);
   }, [activeClassId, selectedSubjectId]);
 
-  // Extract unique teaching dates that have attendance records
   const uniqueDates = useMemo(() => {
     if (!allClassAttendances) return [];
     const dates = Array.from(new Set(allClassAttendances.map((a) => a.date)));
-    return dates.sort(); // Sort chronologically (ascending)
+    return dates.sort();
   }, [allClassAttendances]);
 
-  // Filter subjects that have at least one student from the active class assigned to them
   const availableSubjects = useMemo(() => {
     if (!activeClassId || !subjects || !enrollments) return [];
     return getSubjectsForClass(subjects, activeClassId, enrollments, readOnly);
@@ -103,335 +188,554 @@ export function AttendanceSection({ classId, readOnly = false, embedded = false 
     readOnly,
   });
 
+  const localizedChartData = useMemo(
+    () =>
+      chartData.map((entry) => ({
+        ...entry,
+        label: t(STATUS_META[entry.key].labelKey),
+      })),
+    [chartData, t],
+  );
+
+  const chartConfig = useMemo<ChartConfig>(() => {
+    const config: ChartConfig = {
+      value: {
+        label: t("attendancePage.chartCountLabel"),
+        color: "var(--primary)",
+      },
+    };
+    for (const statusKey of STATUS_ORDER) {
+      config[statusKey] = {
+        label: t(STATUS_META[statusKey].labelKey),
+        color: STATUS_META[statusKey].colorVar,
+      };
+    }
+    return config;
+  }, [t]);
+
+  const summaryCounts = useMemo(() => {
+    const map: Record<AttendanceStatus, number> = {
+      hadir: 0,
+      sakit: 0,
+      izin: 0,
+      alpa: 0,
+    };
+    for (const item of chartData) {
+      map[item.key] = item.value;
+    }
+    return map;
+  }, [chartData]);
+
   return (
     <div className={cn("space-y-6", !embedded && "view-enter")}>
       {!embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="page-title">{t("attendancePage.title")}</h1>
-            <p className="page-description">
-              {activeTab === "presensi"
-                ? t("attendancePage.desc")
-                : t("attendancePage.recapDesc")}
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          title={t("attendancePage.title")}
+          description={
+            activeTab === "presensi"
+              ? t("attendancePage.desc")
+              : t("attendancePage.recapDesc")
+          }
+        />
       )}
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "presensi" | "rekap")} className="w-full">
-        <TabsList className="mb-6">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "presensi" | "rekap")}
+        className="w-full space-y-6"
+      >
+        <TabsList>
           <TabsTrigger value="presensi">
-            <Icon name="check_circle" className="w-4 h-4" />
+            <CheckCircle2 className="size-4" aria-hidden="true" />
             {t("attendancePage.tabAttendance")}
           </TabsTrigger>
           <TabsTrigger value="rekap">
-            <Icon name="event_note" className="w-4 h-4" />
+            <CalendarCheck2 className="size-4" aria-hidden="true" />
             {t("attendancePage.tabRecap")}
           </TabsTrigger>
         </TabsList>
 
-        <div className={cn("grid grid-cols-1 gap-6 panel", classId ? "md:grid-cols-2" : "md:grid-cols-3")}>
-          {!classId && (
+        <Card size="sm">
+          <CardContent
+            className={cn(
+              "grid grid-cols-1 gap-4",
+              classId ? "md:grid-cols-2" : "md:grid-cols-3",
+            )}
+          >
+            {!classId && (
+              <div className="space-y-2">
+                <Label htmlFor="attendance-class">
+                  {t("attendancePage.selectClass")}
+                </Label>
+                <Select
+                  value={selectedClassId}
+                  onValueChange={(value) => setSelectedClassId(value ?? "")}
+                >
+                  <SelectTrigger id="attendance-class" className="w-full">
+                    <SelectValue placeholder={t("attendancePage.classPlaceholder")}>
+                      {(value) =>
+                        classes?.find((cls) => cls.id === value)?.name ??
+                        t("attendancePage.classPlaceholder")
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes?.map((cls) => (
+                      <SelectItem key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </SelectItem>
+                    ))}
+                    {classes?.length === 0 && (
+                      <SelectItem value="none" disabled>
+                        {t("attendancePage.noClass")}
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="space-y-2">
-              <label htmlFor="attendance-class" className="block text-sm font-medium text-text dark:text-gray-300">{t("attendancePage.selectClass")}</label>
-              <Select value={selectedClassId} onValueChange={setSelectedClassId}>
-                <SelectTrigger id="attendance-class" className="w-full">
-                  <SelectValue placeholder={t("attendancePage.classPlaceholder")}>
-                    {(value) => classes?.find((cls) => cls.id === value)?.name ?? t("attendancePage.classPlaceholder")}
+              <Label htmlFor="attendance-subject">
+                {t("attendancePage.subjectLabel")}
+              </Label>
+              <Select
+                value={selectedSubjectId}
+                onValueChange={(value) => setSelectedSubjectId(value ?? "none")}
+              >
+                <SelectTrigger id="attendance-subject" className="w-full">
+                  <SelectValue placeholder={t("attendancePage.subjectPlaceholder")}>
+                    {(value) =>
+                      value === "none"
+                        ? t("attendancePage.generalSubject")
+                        : availableSubjects.find((subject) => subject.id === value)
+                            ?.name ?? t("attendancePage.subjectPlaceholder")
+                    }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {classes?.map((cls) => (
-                    <SelectItem key={cls.id} value={cls.id}>{cls.name}</SelectItem>
+                  <SelectItem value="none">
+                    {t("attendancePage.generalSubject")}
+                  </SelectItem>
+                  {availableSubjects.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
                   ))}
-                  {classes?.length === 0 && <SelectItem value="none" disabled>{t("attendancePage.noClass")}</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
-          )}
 
-          <div className="space-y-2">
-            <label htmlFor="attendance-subject" className="block text-sm font-medium text-text dark:text-gray-300">{t("attendancePage.subjectLabel")}</label>
-            <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
-              <SelectTrigger id="attendance-subject" className="w-full">
-                <SelectValue placeholder={t("attendancePage.subjectPlaceholder")}>
-                  {(value) =>
-                    value === "none"
-                      ? t("attendancePage.generalSubject")
-                      : availableSubjects.find((subject) => subject.id === value)?.name ?? t("attendancePage.subjectPlaceholder")
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("attendancePage.generalSubject")}</SelectItem>
-                {availableSubjects.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="space-y-2">
+              <Label>{t("attendancePage.dateLabel")}</Label>
+              <DatePicker
+                value={format(date, "yyyy-MM-dd")}
+                onChange={(value) => value && setDate(new Date(`${value}T00:00:00`))}
+                placeholder={t("attendancePage.datePlaceholder")}
+                clearable={false}
+              />
+            </div>
+          </CardContent>
+        </Card>
 
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-text dark:text-gray-300">{t("attendancePage.dateLabel")}</label>
-            <DatePicker
-              value={format(date, "yyyy-MM-dd")}
-              onChange={(value) => value && setDate(new Date(`${value}T00:00:00`))}
-              placeholder={t("attendancePage.datePlaceholder")}
-              clearable={false}
-            />
-          </div>
-        </div>
+        {!activeClassId && (
+          <Card className="border-dashed py-14 text-center">
+            <CardContent className="flex flex-col items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <ClipboardList className="size-6" aria-hidden="true" />
+              </div>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                {t("attendancePage.emptyClass")}
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {isLoading && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-            <Skeleton className="lg:col-span-1 h-[320px] rounded-3xl" />
-            <Skeleton className="lg:col-span-2 h-[400px] rounded-3xl" />
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[1, 2, 3, 4].map((item) => (
+                <Skeleton key={item} className="h-24 rounded-xl" />
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <Skeleton className="h-[320px] rounded-xl lg:col-span-1" />
+              <Skeleton className="h-[400px] rounded-xl lg:col-span-2" />
+            </div>
           </div>
         )}
 
         {activeClassId && !isLoading && loadError && (
-          <div role="alert" className="text-center p-12 panel border border-danger/20 bg-danger/5 text-danger">
-            <Icon name="error" className="text-[36px] mx-auto mb-3" />
-            <p className="font-medium">{t("attendancePage.errorLoad")}</p>
-          </div>
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" aria-hidden="true" />
+            <AlertDescription>{t("attendancePage.errorLoad")}</AlertDescription>
+          </Alert>
         )}
 
         {activeClassId && !isLoading && !loadError && students.length === 0 && (
-          <div className="text-center p-20 panel bg-gray-50/50 dark:bg-gray-800/50 border-dashed">
-            <div className="w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Icon name="groups" className="text-[40px] text-gray-400" />
-            </div>
-            <p className="text-gray-500 dark:text-gray-400">{t("attendancePage.emptyStudents")}</p>
-          </div>
+          <Card className="border-dashed py-14 text-center">
+            <CardContent className="flex flex-col items-center gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <Users className="size-6" aria-hidden="true" />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t("attendancePage.emptyStudents")}
+              </p>
+            </CardContent>
+          </Card>
         )}
 
         {activeClassId && !isLoading && !loadError && students.length > 0 && (
           <div className="space-y-6">
             {activeTab === "presensi" ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1">
-                  <div className="panel h-[340px] flex flex-col">
-                    <div className="flex items-center gap-2 mb-6">
-                      <Icon name="pie_chart" className="w-5 h-5 text-primary" />
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400">{t("attendancePage.chartTitle")}</h3>
-                    </div>
-                    <div className="flex-1 min-h-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                          <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} dy={10} />
-                          <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
-                          <Tooltip
-                            cursor={{ fill: "#f8fafc" }}
-                            contentStyle={{ borderRadius: "16px", border: "1px solid #e2e8f0", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }}
-                            formatter={(value: number) => [`${value} ${t("attendancePage.totalStudents")}`, t("attendancePage.chartCountLabel")]}
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {STATUS_ORDER.map((statusKey) => {
+                    const meta = STATUS_META[statusKey];
+                    const StatusIcon = meta.icon;
+                    return (
+                      <Card key={statusKey} size="sm">
+                        <CardContent className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {t(meta.labelKey)}
+                            </p>
+                            <p className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                              {summaryCounts[statusKey]}
+                            </p>
+                          </div>
+                          <div
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted",
+                              meta.iconClass,
+                            )}
+                          >
+                            <StatusIcon className="size-4" aria-hidden="true" />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                  <Card className="flex flex-col lg:col-span-1">
+                    <CardHeader className="border-b">
+                      <CardTitle className="flex items-center gap-2 text-sm">
+                        <BarChart3
+                          className="size-4 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        {t("attendancePage.chartTitle")}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex-1 pt-2">
+                      <ChartContainer
+                        config={chartConfig}
+                        className="h-[220px] w-full aspect-auto"
+                      >
+                        <BarChart
+                          data={localizedChartData}
+                          margin={{ top: 10, right: 8, left: -20, bottom: 0 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            axisLine={false}
+                            tickLine={false}
+                            tickMargin={8}
                           />
-                          <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={40}>
-                            {chartData.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                          <YAxis
+                            allowDecimals={false}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <ChartTooltip
+                            cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+                            content={
+                              <ChartTooltipContent
+                                hideLabel
+                                formatter={(value, _name, item) => {
+                                  const payload = item.payload as
+                                    | { fill?: string; label?: string; name?: string }
+                                    | undefined;
+                                  return (
+                                    <div className="flex flex-1 items-center justify-between gap-4 leading-none">
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className="size-2 shrink-0 rounded-[2px]"
+                                          style={{
+                                            backgroundColor:
+                                              payload?.fill || "var(--primary)",
+                                          }}
+                                        />
+                                        <span className="text-muted-foreground">
+                                          {payload?.label ?? payload?.name}
+                                        </span>
+                                      </div>
+                                      <span className="font-mono font-medium text-foreground tabular-nums">
+                                        {value} {t("attendancePage.totalStudents")}
+                                      </span>
+                                    </div>
+                                  );
+                                }}
+                              />
+                            }
+                          />
+                          <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={38}>
+                            {localizedChartData.map((entry) => (
+                              <Cell key={entry.key} fill={entry.fill} />
                             ))}
                           </Bar>
                         </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700 flex justify-between text-xs text-gray-500">
-                      <span>{t("attendancePage.totalStudents")}: <strong>{students.length}</strong></span>
-                      <span>{t("attendancePage.scheduled")}: <strong>{format(date, "d MMM yyyy", { locale: currentLocale })}</strong></span>
-                    </div>
-                  </div>
-                </div>
+                      </ChartContainer>
+                    </CardContent>
+                    <CardFooter className="justify-between text-xs text-muted-foreground">
+                      <span>
+                        {t("attendancePage.totalStudents")}:{" "}
+                        <strong className="font-mono font-semibold text-foreground tabular-nums">
+                          {students.length}
+                        </strong>
+                      </span>
+                      <span>
+                        {t("attendancePage.scheduled")}:{" "}
+                        <strong className="font-medium text-foreground tabular-nums">
+                          {format(date, "d MMM yyyy", { locale: currentLocale })}
+                        </strong>
+                      </span>
+                    </CardFooter>
+                  </Card>
 
-                <div className="lg:col-span-2">
-                  <div className="panel p-0 overflow-hidden flex flex-col h-full border-none shadow-none">
-                    <div className="px-5 py-4 bg-gray-50/50 dark:bg-gray-800/50 flex flex-wrap gap-2 items-center justify-between border border-gray-100 dark:border-gray-700 rounded-t-3xl border-b-0">
-                      <div className="text-sm font-bold uppercase tracking-wider text-gray-400">{t("attendancePage.setAll")}</div>
-                      <div className="flex gap-2">
-                        <Button variant="success" size="xs" disabled={readOnly} onClick={() => setAllStatus("hadir")}>
-                          <Icon name="check_circle" className="w-3.5 h-3.5" />
+                  <Card className="flex flex-col overflow-hidden py-0 lg:col-span-2">
+                    <CardHeader className="border-b bg-muted/40 py-4">
+                      <CardTitle className="text-sm font-medium text-muted-foreground">
+                        {t("attendancePage.setAll")}
+                      </CardTitle>
+                      <CardAction>
+                        <Button
+                          type="button"
+                          variant="success"
+                          size="xs"
+                          disabled={readOnly}
+                          onClick={() => setAllStatus("hadir")}
+                        >
+                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
                           {t("attendancePage.setAllPresent")}
                         </Button>
-                      </div>
+                      </CardAction>
+                    </CardHeader>
+
+                    <div className="flex-1">
+                      <Table
+                        containerClassName="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        containerProps={{ tabIndex: 0 }}
+                        className="min-w-[540px]"
+                      >
+                        <TableHeader className="bg-muted/30">
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead className="w-14 text-center">
+                              {t("attendancePage.thNo")}
+                            </TableHead>
+                            <TableHead>{t("attendancePage.thName")}</TableHead>
+                            <TableHead className="min-w-[300px]">
+                              {t("attendancePage.thStatus")}
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {students.map((student, idx) => {
+                            const status = drafts[student.id]?.status || "hadir";
+                            return (
+                              <TableRow key={student.id}>
+                                <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
+                                  {idx + 1}
+                                </TableCell>
+                                <TableCell className="font-medium text-foreground">
+                                  {student.name}
+                                </TableCell>
+                                <TableCell>
+                                  <div
+                                    role="group"
+                                    aria-label={t("attendancePage.statusGroupLabel", {
+                                      name: student.name,
+                                    })}
+                                    className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-muted/60 p-1"
+                                  >
+                                    {STATUS_ORDER.map((statusOption) => (
+                                      <StatusButton
+                                        key={statusOption}
+                                        status={statusOption}
+                                        active={status === statusOption}
+                                        label={t(STATUS_META[statusOption].labelKey)}
+                                        disabled={readOnly}
+                                        onClick={() =>
+                                          handleStatusChange(student.id, statusOption)
+                                        }
+                                      />
+                                    ))}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
                     </div>
 
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-16 text-center">{t("attendancePage.thNo")}</TableHead>
-                          <TableHead>{t("attendancePage.thName")}</TableHead>
-                          <TableHead className="min-w-[280px]">{t("attendancePage.thStatus")}</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {students.map((student, idx) => {
-                          const status = drafts[student.id]?.status || "hadir";
-                          return (
-                            <TableRow key={student.id}>
-                              <TableCell className="text-center text-gray-400 font-medium">{idx + 1}</TableCell>
-                              <TableCell className="font-semibold text-text dark:text-white">{student.name}</TableCell>
-                              <TableCell>
-                                <div className="flex gap-1.5 sm:gap-2">
-                                  <StatusButton
-                                    active={status === "hadir"}
-                                    color="success"
-                                    label={t("attendancePage.statusPresent")}
-                                    disabled={readOnly}
-                                    onClick={() => handleStatusChange(student.id, "hadir")}
-                                  />
-                                  <StatusButton
-                                    active={status === "sakit"}
-                                    color="warning"
-                                    label={t("attendancePage.statusSick")}
-                                    disabled={readOnly}
-                                    onClick={() => handleStatusChange(student.id, "sakit")}
-                                  />
-                                  <StatusButton
-                                    active={status === "izin"}
-                                    color="primary"
-                                    label={t("attendancePage.statusExcused")}
-                                    disabled={readOnly}
-                                    onClick={() => handleStatusChange(student.id, "izin")}
-                                  />
-                                  <StatusButton
-                                    active={status === "alpa"}
-                                    color="danger"
-                                    label={t("attendancePage.statusAbsent")}
-                                    disabled={readOnly}
-                                    onClick={() => handleStatusChange(student.id, "alpa")}
-                                  />
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-
-                    <div className="p-5 flex justify-end">
-                      <Button onClick={handleSave} disabled={isLoading || readOnly} size="lg" className="w-full sm:w-auto">
-                        <Icon name={isLoading ? "sync" : "save"} className={cn("w-5 h-5 mr-2", isLoading && "animate-spin")} />
-                        {isLoading ? t("attendancePage.btnSaving") : t("attendancePage.btnSave")}
+                    <CardFooter className="justify-end">
+                      <Button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={isLoading || readOnly}
+                        size="default"
+                        className="w-full sm:w-auto"
+                      >
+                        {isLoading ? (
+                          <Loader2
+                            className="size-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Save className="size-4" aria-hidden="true" />
+                        )}
+                        {isLoading
+                          ? t("attendancePage.btnSaving")
+                          : t("attendancePage.btnSave")}
                       </Button>
-                    </div>
-                  </div>
+                    </CardFooter>
+                  </Card>
                 </div>
-              </div>
+              </>
             ) : (
-              /* Rekap Presensi Section */
-              <div className="panel p-0 overflow-hidden flex flex-col border border-gray-100 dark:border-gray-700">
-                <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                    <Icon name="event_note" className="w-5 h-5 text-primary" />
+              <Card className="overflow-hidden py-0">
+                <CardHeader className="border-b bg-muted/40 py-4">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <CalendarCheck2
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     {t("attendancePage.recapTitle")}
-                  </h3>
-                  <div className="text-xs text-gray-500 font-medium">
-                    {t("attendancePage.totalTeaching")}: <strong className="text-primary">{uniqueDates.length} {t("attendancePage.days")}</strong>
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-16 text-center">{t("attendancePage.thNo")}</TableHead>
-                        <TableHead className="min-w-[180px]">{t("attendancePage.thName")}</TableHead>
-                        {uniqueDates.map((dStr) => (
-                          <TableHead key={dStr} className="text-center min-w-[90px] font-mono text-[10px] uppercase tracking-wider text-gray-400">
-                            {formatHeaderDate(dStr, currentLocale)}
-                          </TableHead>
-                        ))}
-                        <TableHead className="text-center min-w-[240px]">{t("attendancePage.recapTotal")}</TableHead>
+                  </CardTitle>
+                  <CardAction>
+                    <span className="text-xs text-muted-foreground">
+                      {t("attendancePage.totalTeaching")}:{" "}
+                      <strong className="font-mono font-semibold text-foreground tabular-nums">
+                        {uniqueDates.length} {t("attendancePage.days")}
+                      </strong>
+                    </span>
+                  </CardAction>
+                </CardHeader>
+
+                <Table
+                  containerClassName="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  containerProps={{ tabIndex: 0 }}
+                >
+                  <TableHeader className="bg-muted/30">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-14 bg-muted/95 text-center sm:sticky sm:left-0 sm:z-10">
+                        {t("attendancePage.thNo")}
+                      </TableHead>
+                      <TableHead className="min-w-[160px] border-r border-border bg-muted/95 sm:sticky sm:left-14 sm:z-10 sm:min-w-[180px]">
+                        {t("attendancePage.thName")}
+                      </TableHead>
+                      {uniqueDates.map((dStr) => (
+                        <TableHead
+                          key={dStr}
+                          className="min-w-[84px] text-center font-mono text-xs tabular-nums"
+                        >
+                          {formatHeaderDate(dStr, currentLocale)}
+                        </TableHead>
+                      ))}
+                      <TableHead className="min-w-[230px] text-center">
+                        {t("attendancePage.recapTotal")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {uniqueDates.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell
+                          colSpan={3}
+                          className="h-40 text-center text-muted-foreground"
+                        >
+                          <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-xl bg-muted">
+                            <CalendarX2
+                              className="size-5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          {t("attendancePage.emptyRecap")}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {uniqueDates.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={3} className="h-40 text-center text-gray-400 italic">
-                            <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-3">
-                              <Icon name="event_busy" className="w-6 h-6 text-gray-400" />
-                            </div>
-                            {t("attendancePage.emptyRecap")}
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        students.map((student, idx) => {
-                          const studentAttendances = allClassAttendances?.filter((a) => a.studentId === student.id) || [];
-                          let hadir = 0;
-                          let sakit = 0;
-                          let izin = 0;
-                          let alpa = 0;
+                    ) : (
+                      students.map((student, idx) => {
+                        const studentAttendances =
+                          allClassAttendances?.filter(
+                            (a) => a.studentId === student.id,
+                          ) || [];
+                        const counts: Record<AttendanceStatus, number> = {
+                          hadir: 0,
+                          sakit: 0,
+                          izin: 0,
+                          alpa: 0,
+                        };
+                        for (const record of studentAttendances) {
+                          if (record.status in counts) {
+                            counts[record.status] += 1;
+                          }
+                        }
 
-                          studentAttendances.forEach((a) => {
-                            if (a.status === "hadir") hadir++;
-                            else if (a.status === "sakit") sakit++;
-                            else if (a.status === "izin") izin++;
-                            else if (a.status === "alpa") alpa++;
-                          });
+                        return (
+                          <TableRow key={student.id}>
+                            <TableCell className="bg-card text-center font-mono text-xs text-muted-foreground tabular-nums sm:sticky sm:left-0 sm:z-10">
+                              {idx + 1}
+                            </TableCell>
+                            <TableCell className="border-r border-border bg-card font-medium text-foreground sm:sticky sm:left-14 sm:z-10">
+                              {student.name}
+                            </TableCell>
 
-                          return (
-                            <TableRow key={student.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
-                              <TableCell className="text-center text-gray-400 font-medium">{idx + 1}</TableCell>
-                              <TableCell className="font-semibold text-text dark:text-white">{student.name}</TableCell>
+                            {uniqueDates.map((dStr) => {
+                              const att = studentAttendances.find(
+                                (a) => a.date === dStr,
+                              );
+                              return (
+                                <TableCell key={dStr} className="text-center">
+                                  <MiniStatusBadge
+                                    status={att?.status}
+                                    t={t}
+                                  />
+                                </TableCell>
+                              );
+                            })}
 
-                              {uniqueDates.map((dStr) => {
-                                const att = studentAttendances.find((a) => a.date === dStr);
-                                return (
-                                  <TableCell key={dStr} className="text-center">
-                                    <MiniStatusBadge status={att?.status} />
-                                  </TableCell>
-                                );
-                              })}
-
-                              <TableCell>
-                                <div className="flex gap-1.5 justify-center">
-                                  <span
-                                    className={cn(
-                                      "px-2.5 py-0.5 text-[10px] rounded-full border font-bold transition-all",
-                                      hadir > 0
-                                        ? "bg-success/15 dark:bg-success/10 text-emerald-700 dark:text-emerald-300 border-success/20 dark:border-success/10"
-                                        : "bg-gray-50/50 text-gray-300 dark:bg-gray-800/30 dark:text-gray-600 border-transparent opacity-40"
-                                    )}
-                                  >
-                                    H: {hadir}
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "px-2.5 py-0.5 text-[10px] rounded-full border font-bold transition-all",
-                                      sakit > 0
-                                        ? "bg-warning/15 dark:bg-warning/10 text-amber-700 dark:text-amber-300 border-warning/20 dark:border-warning/10"
-                                        : "bg-gray-50/50 text-gray-300 dark:bg-gray-800/30 dark:text-gray-600 border-transparent opacity-40"
-                                    )}
-                                  >
-                                    S: {sakit}
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "px-2.5 py-0.5 text-[10px] rounded-full border font-bold transition-all",
-                                      izin > 0
-                                        ? "bg-primary/15 dark:bg-primary/10 text-primary dark:text-indigo-300 border-primary/20 dark:border-primary/10"
-                                        : "bg-gray-50/50 text-gray-300 dark:bg-gray-800/30 dark:text-gray-600 border-transparent opacity-40"
-                                    )}
-                                  >
-                                    I: {izin}
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "px-2.5 py-0.5 text-[10px] rounded-full border font-bold transition-all",
-                                      alpa > 0
-                                        ? "bg-danger/15 dark:bg-danger/10 text-danger-hover dark:text-red-300 border-danger/20 dark:border-danger/10"
-                                        : "bg-gray-50/50 text-gray-300 dark:bg-gray-800/30 dark:text-gray-600 border-transparent opacity-40"
-                                    )}
-                                  >
-                                    A: {alpa}
-                                  </span>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </div>
+                            <TableCell>
+                              <div className="flex justify-center gap-1.5">
+                                {STATUS_ORDER.map((statusKey) => {
+                                  const meta = STATUS_META[statusKey];
+                                  const count = counts[statusKey];
+                                  return (
+                                    <Badge
+                                      key={statusKey}
+                                      variant={count > 0 ? meta.badgeVariant : "outline"}
+                                      title={`${t(meta.labelKey)}: ${count}`}
+                                      className={cn(
+                                        "tabular-nums",
+                                        count === 0 && "text-muted-foreground opacity-55",
+                                      )}
+                                    >
+                                      {t(meta.shortKey)}: {count}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
             )}
           </div>
         )}
@@ -441,44 +745,43 @@ export function AttendanceSection({ classId, readOnly = false, embedded = false 
 }
 
 function StatusButton({
+  status,
   active,
-  color,
   label,
   disabled = false,
   onClick,
 }: {
+  status: AttendanceStatus;
   active: boolean;
-  color: "success" | "warning" | "primary" | "danger";
   label: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
-  const colorMap = {
-    success: "bg-success/10 text-success hover:bg-success/20 border-success/20",
-    warning: "bg-warning/10 text-warning hover:bg-warning/20 border-warning/20",
-    primary: "bg-primary/10 text-primary hover:bg-primary/20 border-primary/20",
-    danger: "bg-danger/10 text-danger hover:bg-danger/20 border-danger/20",
-  };
+  const StatusIcon = STATUS_META[status].icon;
 
-  const activeMap = {
-    success: "bg-success text-gray-800 border-success shadow-lg shadow-success/40",
-    warning: "bg-warning text-gray-800 border-warning shadow-lg shadow-warning/40",
-    primary: "bg-primary text-white border-primary shadow-lg shadow-primary/30",
-    danger: "bg-danger text-white border-danger shadow-lg shadow-danger/30",
+  const activeStyles: Record<AttendanceStatus, string> = {
+    hadir: "bg-success text-success-foreground border-success/40 shadow-xs hover:bg-success/90 hover:text-success-foreground",
+    sakit: "bg-warning text-warning-foreground border-warning/40 shadow-xs hover:bg-warning/90 hover:text-warning-foreground",
+    izin: "bg-background text-foreground border-border shadow-xs hover:bg-background/90 hover:text-foreground",
+    alpa: "bg-destructive text-destructive-foreground border-destructive/40 shadow-xs hover:bg-destructive/90 hover:text-destructive-foreground",
   };
 
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="xs"
       disabled={disabled}
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "px-4 py-1.5 h-auto text-[10px] sm:text-xs font-bold uppercase tracking-wider rounded-full transition-all border active:scale-95",
-        active ? activeMap[color] : colorMap[color]
+        "h-7 rounded-md border px-2.5 text-xs font-medium transition-colors",
+        active
+          ? activeStyles[status]
+          : "border-transparent bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground",
       )}
     >
+      <StatusIcon className="size-3.5" aria-hidden="true" />
       {label}
     </Button>
   );
@@ -487,41 +790,44 @@ function StatusButton({
 const formatHeaderDate = (dateStr: string, locale: Locale) => {
   const parts = dateStr.split("-");
   if (parts.length === 3) {
-    return format(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])), "d MMM", { locale });
+    return format(
+      new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])),
+      "d MMM",
+      { locale },
+    );
   }
   return dateStr;
 };
 
-function MiniStatusBadge({ status }: { status?: "hadir" | "sakit" | "izin" | "alpa" }) {
-  if (!status) return <span className="text-gray-300 dark:text-gray-600 font-medium">-</span>;
+function MiniStatusBadge({
+  status,
+  t,
+}: {
+  status?: AttendanceStatus;
+  t: (key: string) => string;
+}) {
+  if (!status) {
+    return (
+      <span
+        className="font-mono text-xs text-muted-foreground/50"
+        aria-label={t("attendancePage.statusUnknown")}
+      >
+        -
+      </span>
+    );
+  }
 
-  const config = {
-    hadir: {
-      text: "H",
-      className: "bg-success/15 dark:bg-success/10 text-emerald-700 dark:text-emerald-300 border-success/20 dark:border-success/10",
-    },
-    sakit: {
-      text: "S",
-      className: "bg-warning/15 dark:bg-warning/10 text-amber-700 dark:text-amber-300 border-warning/20 dark:border-warning/10",
-    },
-    izin: {
-      text: "I",
-      className: "bg-primary/15 dark:bg-primary/10 text-primary dark:text-indigo-300 border-primary/20 dark:border-primary/10",
-    },
-    alpa: {
-      text: "A",
-      className: "bg-danger/15 dark:bg-danger/10 text-danger-hover dark:text-red-300 border-danger/20 dark:border-danger/10",
-    },
-  };
+  const meta = STATUS_META[status];
+  const fullLabel = t(meta.labelKey);
 
   return (
-    <span
-      className={cn(
-        "inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold border transition-all",
-        config[status].className
-      )}
+    <Badge
+      variant={meta.badgeVariant}
+      title={fullLabel}
+      aria-label={fullLabel}
+      className="h-6 min-w-6 justify-center px-1.5 text-[11px] font-semibold"
     >
-      {config[status].text}
-    </span>
+      {t(meta.shortKey)}
+    </Badge>
   );
 }

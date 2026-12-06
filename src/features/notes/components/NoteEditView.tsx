@@ -10,9 +10,11 @@ import {
 } from "@/components/editor/DocumentEditor";
 import { useIsDark } from "@/hooks/useTheme";
 import { useTranslation } from "@/hooks/useTranslation";
+import { ArrowLeft, Loader2, PlusCircle, Save } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { INPUT_LIMITS } from "@/lib/validation";
 import { getSubjectsForClass } from "@/lib/subjectRelations";
 import { useDocumentEditorImageInsert } from "../hooks/useDocumentEditorImageInsert";
@@ -251,48 +253,43 @@ export function NoteEditView({
     return () => window.removeEventListener("keydown", handler);
   }, [handleSave, navigate, backPath]);
 
-  // ── Theme tokens ─────────────────────────────────────────────────────────────
-  const bg        = isDark ? "bg-gray-950" : "bg-white";
-  const text      = isDark ? "text-white" : "text-gray-900";
-  const textMuted = isDark ? "text-white/40" : "text-gray-400";
-  const border    = isDark ? "border-white/10" : "border-gray-200";
-  const toolbarBg = isDark ? "bg-gray-900 border-white/10" : "bg-gray-50 border-gray-200";
-  const selectBg  = isDark ? "bg-gray-900 border-white/10 text-white" : "bg-white border-gray-200 text-gray-900";
-  const btnGhost  = isDark ? "text-white/60 hover:text-white hover:bg-white/10" : "text-gray-500 hover:text-gray-800 hover:bg-gray-100";
-  const btnSave   = isSaving || isReadOnly
-    ? "bg-primary/60 text-white cursor-not-allowed"
-    : "bg-primary hover:bg-primary/90 text-white shadow-sm shadow-primary/30";
-  const statusBg  = isDark ? "bg-gray-900/80 border-white/10" : "bg-gray-50/90 border-gray-100";
-
   const wordCount = countWords(content);
+  const selectClassName =
+    "h-7 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60";
 
   // ── Loading ──────────────────────────────────────────────────────────────────
   if (!initialized) {
     return (
-      <div className={cn("min-h-screen flex items-center justify-center", bg)}>
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label={t("documentEditor.loadingEditor")}
+        className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}
+      >
+        <Loader2 className="size-8 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
   }
 
   return (
-    <div className={cn("h-screen flex flex-col overflow-hidden", bg, text)}>
+    <div className={cn("flex h-screen flex-col overflow-hidden bg-background text-foreground", isDark && "dark")}>
 
       {/* ── Header bar (UI Chrome) ── */}
-      <header className={cn("flex-none flex items-center gap-3 px-4 py-2.5 border-b", toolbarBg)}>
+      <header className="flex flex-none items-center gap-3 border-b border-border bg-card px-4 py-2.5">
         {/* Back */}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => navigate(backPath)}
-          className={cn("flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all", btnGhost)}
           title={t("materialsPage.backShortcut")}
           aria-label={t("materialsPage.backShortcut")}
         >
-          <Icon name="arrow_back" className="w-4 h-4" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t(backLabelKey)}</span>
-        </button>
+        </Button>
 
-        <div className={cn("w-px h-5 flex-none", isDark ? "bg-white/10" : "bg-gray-200")} />
+        <Separator orientation="vertical" className="h-5 flex-none" />
 
         {/* Title input — takes remaining space */}
         <input
@@ -303,12 +300,7 @@ export function NoteEditView({
           disabled={isReadOnly}
           placeholder={t(titlePlaceholderKey)}
           aria-label={t("notesPage.labelTitle")}
-          className={cn(
-            "flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 font-semibold text-base",
-            text,
-            "placeholder:font-normal",
-            isDark ? "placeholder:text-white/25" : "placeholder:text-gray-300"
-          )}
+          className="min-w-0 flex-1 border-0 bg-transparent font-heading text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/60 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60"
         />
 
         <input
@@ -323,28 +315,29 @@ export function NoteEditView({
         />
 
         {/* Save button */}
-        <button
+        <Button
           type="button"
+          size="sm"
           onClick={handleSave}
           disabled={isSaving || isReadOnly}
           aria-busy={isSaving}
-          className={cn(
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all flex-none",
-            btnSave
-          )}
           title={t("materialsPage.saveShortcut")}
           aria-label={isSaving ? t("materialsPage.saving") : t("notesPage.btnSave")}
         >
-          <Icon name={isSaving ? "sync" : "save"} className={cn("w-4 h-4", isSaving && "animate-spin")} />
+          {isSaving ? (
+            <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="size-4" aria-hidden="true" />
+          )}
           <span className="hidden sm:inline">
             {isSaving ? t("materialsPage.saving") : t("notesPage.btnSave")}
           </span>
-        </button>
+        </Button>
       </header>
 
       {/* ── Metadata bar ── */}
-      <div className={cn("flex-none flex flex-wrap items-center gap-3 px-4 py-2 border-b", border, isDark ? "bg-gray-900/50" : "bg-gray-50/80")}>
-        <span className={cn("text-xs font-medium flex-none", textMuted)}>
+      <div className="flex flex-none flex-wrap items-center gap-3 border-b border-border bg-muted/40 px-4 py-2">
+        <span className="flex-none text-xs font-medium text-muted-foreground">
           {t("notesPage.labelClass")}
         </span>
         {scopedClassId ? (
@@ -353,10 +346,7 @@ export function NoteEditView({
             value={resolvedScopedClassName}
             disabled
             aria-label={t("notesPage.labelClass")}
-            className={cn(
-              "text-xs border rounded-lg px-2 py-1 opacity-75 cursor-not-allowed",
-              selectBg
-            )}
+            className="h-7 cursor-not-allowed rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground opacity-75"
           />
         ) : (
           <select
@@ -364,10 +354,7 @@ export function NoteEditView({
             onChange={(e) => setSelectedClassId(e.target.value)}
             disabled={isReadOnly}
             aria-label={t("notesPage.labelClass")}
-            className={cn(
-              "text-xs border rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary/50 transition-all",
-              selectBg
-            )}
+            className={selectClassName}
           >
             <option value="all">{t("notesPage.allClasses")}</option>
             {classes?.map((c) => (
@@ -376,7 +363,7 @@ export function NoteEditView({
           </select>
         )}
 
-        <span className={cn("text-xs font-medium flex-none", textMuted)}>
+        <span className="flex-none text-xs font-medium text-muted-foreground">
           {t("notesPage.labelSubject")}
         </span>
         <select
@@ -384,10 +371,7 @@ export function NoteEditView({
           onChange={(e) => setSelectedSubjectId(e.target.value)}
           disabled={isReadOnly}
           aria-label={t("notesPage.labelSubject")}
-          className={cn(
-            "text-xs border rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-primary/50 transition-all",
-            selectBg
-          )}
+          className={selectClassName}
         >
           <option value="none">{t("notesPage.noSubject")}</option>
           {availableSubjects.map((s) => (
@@ -414,36 +398,26 @@ export function NoteEditView({
 
       {/* ── Optional Quiz Format Guide Hint ── */}
       {showQuizFormatHint && (
-        <div
-          className={cn(
-            "flex-none px-4 py-1.5 border-t text-xs leading-relaxed",
-            isDark
-              ? "bg-primary/10 border-primary/25 text-primary"
-              : "bg-primary/5 border-primary/20 text-primary"
-          )}
-        >
-          <span className="font-bold">{t("evaluationsPage.quizFormatTitle")} </span>
+        <div className="flex-none border-t border-primary/20 bg-primary/5 px-4 py-1.5 text-xs leading-relaxed text-primary dark:border-primary/25 dark:bg-primary/10">
+          <span className="font-semibold">{t("evaluationsPage.quizFormatTitle")} </span>
           {t("evaluationsPage.quizFormatUse")}{" "}
-          <code className="bg-primary/10 px-1 rounded font-mono">{t("evaluationsPage.quizFormatQuestionExample")}</code>{" "}
+          <code className="rounded bg-primary/10 px-1 font-mono">{t("evaluationsPage.quizFormatQuestionExample")}</code>{" "}
           {t("evaluationsPage.quizFormatQuestion")}
-          <code className="bg-primary/10 px-1 rounded font-mono ml-1">{t("evaluationsPage.quizFormatOptionExample")}</code>{" "}
+          <code className="ml-1 rounded bg-primary/10 px-1 font-mono">{t("evaluationsPage.quizFormatOptionExample")}</code>{" "}
           {t("evaluationsPage.quizFormatOption")}
-          <code className="bg-primary/10 px-1 rounded font-mono ml-1">[*]</code> {t("evaluationsPage.quizFormatCorrect")}
+          <code className="ml-1 rounded bg-primary/10 px-1 font-mono">[*]</code> {t("evaluationsPage.quizFormatCorrect")}
         </div>
       )}
 
       {/* ── Status bar ── */}
-      <footer className={cn(
-        "flex-none flex items-center justify-between gap-4 px-4 py-1.5 border-t backdrop-blur-sm",
-        statusBg
-      )}>
-        <div className={cn("text-[11px] hidden md:flex items-center gap-1.5", textMuted)}>
-          <Icon name="add_circle" className="w-3.5 h-3.5 opacity-70" />
+      <footer className="flex flex-none items-center justify-between gap-4 border-t border-border bg-card/90 px-4 py-1.5 backdrop-blur-sm">
+        <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
+          <PlusCircle className="size-3.5 opacity-70" aria-hidden="true" />
           <span>{t("documentEditor.insertFooterHint")}</span>
         </div>
 
-        <div className={cn("flex items-center gap-4 text-[10px] ml-auto", textMuted)}>
-          <span className="hidden sm:inline opacity-60">{t("materialsPage.shortcutsHint")}</span>
+        <div className="ml-auto flex items-center gap-4 text-[11px] text-muted-foreground">
+          <span className="hidden opacity-75 sm:inline">{t("materialsPage.shortcutsHint")}</span>
           <span className="font-mono tabular-nums">
             {wordCount.toLocaleString()} {t("materialsPage.words")}
           </span>

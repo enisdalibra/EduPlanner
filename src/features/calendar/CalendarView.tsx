@@ -1,477 +1,638 @@
 import { useState } from "react";
-import type React from "react";
 import { useNavigate } from "react-router";
-import { 
-  format, 
-  isSameDay, 
-  addMonths, 
-  subMonths, 
+import {
+  addMonths,
+  format,
+  isSameDay,
+  isSameMonth,
   isToday,
-  isSameMonth
+  subMonths,
 } from "date-fns";
-import { id as localeId } from "date-fns/locale";
+import { enUS as localeEn, id as localeId } from "date-fns/locale";
 import { useLiveQuery } from "dexie-react-hooks";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Bell,
+  Calendar,
+  CalendarX,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
 
-import { db, type Task } from "@/db/database";
-
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SimpleTooltip } from "@/components/ui/simple-tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { db, type Task } from "@/db/database";
+import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
-import { TaskDialog } from "./TaskDialog";
 import { deleteTask, toggleTaskStatus } from "./api";
 import { useCalendarModel } from "./hooks/useCalendarModel";
-import { useTranslation } from "@/hooks/useTranslation";
-import { enUS as localeEn } from "date-fns/locale";
-import { Icon } from "@/components/ui/icon";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { toast } from "sonner";
+import { TaskDialog } from "./TaskDialog";
 
 export function CalendarView() {
   const navigate = useNavigate();
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
-  const [completedColor, setCompletedColor] = useState<'violet' | 'emerald'>('emerald');
+  const [completedColor, setCompletedColor] = useState<"primary" | "success">(
+    "success",
+  );
   const [isDayTasksOpen, setIsDayTasksOpen] = useState(false);
-  
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<Task | undefined>(undefined);
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const { t, language } = useTranslation();
-  const currentLocale = language === 'id' ? localeId : localeEn;
+  const currentLocale = language === "id" ? localeId : localeEn;
 
-  const tasks = useLiveQuery(() => db.tasks.toArray());
-  const classes = useLiveQuery(() => db.classes.toArray());
-  const subjects = useLiveQuery(() => db.subjects.toArray());
-  const schedules = useLiveQuery(() => db.schedules.toArray());
+  const calendarData = useLiveQuery(async () => {
+    try {
+      const [tasks, classes, subjects, schedules] = await Promise.all([
+        db.tasks.toArray(),
+        db.classes.toArray(),
+        db.subjects.toArray(),
+        db.schedules.toArray(),
+      ]);
+      setLoadError(false);
+      return { tasks, classes, subjects, schedules };
+    } catch {
+      setLoadError(true);
+      return null;
+    }
+  });
+
+  const isLoading = calendarData === undefined && !loadError;
+  const tasks = calendarData?.tasks;
+  const classes = calendarData?.classes;
+  const subjects = calendarData?.subjects;
+  const schedules = calendarData?.schedules;
 
   const [permissionStatus, setPermissionStatus] = useState<string>(
     typeof window !== "undefined" && "Notification" in window
       ? Notification.permission
-      : "denied"
+      : "denied",
   );
 
   const requestNotificationPermission = async () => {
     if (typeof window !== "undefined" && "Notification" in window) {
       const res = await Notification.requestPermission();
       setPermissionStatus(res);
-      window.dispatchEvent(new Event('eduplanner:notification-permission-changed'));
+      window.dispatchEvent(
+        new Event("eduplanner:notification-permission-changed"),
+      );
       if (res === "granted") {
-        toast.success(
-          language === "id"
-            ? "Notifikasi berhasil diaktifkan!"
-            : "Notifications enabled successfully!"
-        );
+        toast.success(t("calendarPage.notificationGranted"));
       } else if (res === "denied") {
-        toast.warning(
-          language === "id"
-            ? "Notifikasi ditolak. Anda tidak akan menerima pengingat."
-            : "Notifications denied. You won't receive reminders."
-        );
+        toast.warning(t("calendarPage.notificationDenied"));
       }
     }
   };
 
-  const { weekdays, gridDays, schedulesByDateStr, selectedDateTasks } = useCalendarModel({
-    currentMonth,
-    selectedDate: date,
-    language,
-    tasks,
-    classes,
-    subjects,
-    schedules,
-  });
+  const { weekdays, gridDays, schedulesByDateStr, selectedDateTasks } =
+    useCalendarModel({
+      currentMonth,
+      selectedDate: date,
+      language,
+      tasks,
+      classes,
+      subjects,
+      schedules,
+    });
 
   const openNewTaskDialog = () => {
     setTaskToEdit(undefined);
     setIsDialogOpen(true);
-  }
+  };
 
   const openEditTaskDialog = (task: Task) => {
     setTaskToEdit(task);
     setIsDialogOpen(true);
-  }
+  };
+
+  const handleJumpToday = () => {
+    const today = new Date();
+    setCurrentMonth(today);
+    setDate(today);
+  };
+
+  const handleToggleTask = async (taskId: string) => {
+    setBusyTaskId(taskId);
+    try {
+      await toggleTaskStatus(taskId);
+    } catch {
+      toast.error(t("calendarPage.errorToggle"));
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleConfirmDeleteTask = async () => {
+    if (!taskToDelete) return;
+    setIsDeletingTask(true);
+    try {
+      await deleteTask(taskToDelete.id);
+      setTaskToDelete(null);
+    } catch {
+      toast.error(t("calendarPage.errorDelete"));
+    } finally {
+      setIsDeletingTask(false);
+    }
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Premium Notification Permission Banner */}
-      {permissionStatus === 'default' && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-3xl bg-sky-50 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/50 shadow-sm animate-fade-in">
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className="w-10 h-10 rounded-2xl bg-sky-500/10 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-              <Icon name="notifications" className="w-5 h-5 text-sky-500" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h4 className="text-sm font-bold text-slate-800 dark:text-white leading-relaxed">
-                {t('scheduling.notificationBanner')}
-              </h4>
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 pb-8 view-enter">
+      {/* Notification Permission Banner */}
+      {permissionStatus === "default" && (
+        <Alert className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <Bell
+              className="mt-0.5 size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <div className="space-y-0.5">
+              <AlertTitle>{t("scheduling.notificationBanner")}</AlertTitle>
             </div>
           </div>
-          <Button 
-            onClick={requestNotificationPermission} 
-            className="w-full sm:w-auto bg-sky-500 hover:bg-sky-600 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold rounded-2xl shadow-md shadow-sky-500/20 h-10 px-6 shrink-0 cursor-pointer"
+          <Button
+            size="sm"
+            onClick={requestNotificationPermission}
+            className="w-full shrink-0 sm:w-auto"
           >
-            {t('scheduling.btnEnableNotification')}
+            {t("scheduling.btnEnableNotification")}
           </Button>
-        </div>
+        </Alert>
       )}
 
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="page-title">{t('calendarPage.title')}</h1>
-          <p className="page-description">{t('calendarPage.desc')}</p>
-        </div>
-        <Button onClick={openNewTaskDialog} disabled={!date}>
-          <Icon name="add" className="w-4 h-4 mr-2" />
-          {t('calendarPage.btnAdd')}
-        </Button>
-      </div>
+      <PageHeader
+        title={t("calendarPage.title")}
+        description={t("calendarPage.desc")}
+        actions={
+          <Button onClick={openNewTaskDialog} disabled={!date} size="sm">
+            <Plus className="size-4" aria-hidden="true" />
+            {t("calendarPage.btnAdd")}
+          </Button>
+        }
+      />
 
-      <Card className="w-full bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm rounded-3xl p-4 sm:p-5 md:p-6 overflow-hidden">
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{t("common.error")}</AlertTitle>
+          <AlertDescription>{t("calendarPage.loadError")}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card className="w-full">
         {/* Month Navigation Header */}
-        <div className="flex items-center justify-between mb-4 sm:mb-5">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-white capitalize tracking-tight">
-              {format(currentMonth, "MMMM yyyy", { locale: currentLocale })}
-            </h2>
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {language === 'id' 
-                ? "Klik tanggal mana saja untuk melihat dan mengelola tugas." 
-                : "Click any date to view and manage tasks for that day."
-              }
-            </p>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="icon" 
-              className="rounded-full w-9 h-9" 
-              onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
-            >
-              <Icon name="chevron_left" className="w-4 h-4" />
-            </Button>
-            <Button 
-              variant="outline" 
-              size="icon" 
-              className="rounded-full w-9 h-9" 
-              onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
-            >
-              <Icon name="chevron_right" className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Weekday Headers */}
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 md:gap-2.5 mb-1.5 sm:mb-2">
-          {weekdays.map((dayLabel, idx) => (
-            <div key={idx} className="text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-1">
-              {dayLabel}
+        <CardHeader className="border-b border-border pb-4">
+          <CardTitle className="text-lg font-semibold capitalize sm:text-xl">
+            {format(currentMonth, "MMMM yyyy", { locale: currentLocale })}
+          </CardTitle>
+          <CardDescription>{t("calendarPage.clickDateHint")}</CardDescription>
+          <CardAction>
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="xs" onClick={handleJumpToday}>
+                {t("calendarPage.todayBtn")}
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label={t("calendarPage.prevMonth")}
+                onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label={t("calendarPage.nextMonth")}
+                onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
             </div>
-          ))}
-        </div>
+          </CardAction>
+        </CardHeader>
 
-        {/* Days Grid */}
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 md:gap-2.5">
-          {gridDays.map((day, idx) => {
-            const isSelected = date && isSameDay(day, date);
-            const isCurrentMonth = isSameMonth(day, currentMonth);
-            const dateStr = format(day, 'yyyy-MM-dd');
-            
-            const dayTasks = tasks?.filter(t => t.date === dateStr) || [];
-            const totalTasks = dayTasks.length;
-            const completedTasks = dayTasks.filter(t => t.status === 'completed').length;
-            const isAllDone = totalTasks > 0 && completedTasks === totalTasks;
-            const isTodayDay = isToday(day);
-            const isFutureDay = day > new Date();
-            
-            // Get classes scheduled for this specific day
-            const dayClasses = schedulesByDateStr[dateStr] || [];
-
-            return (
+        <CardContent className="space-y-2 pt-0">
+          {/* Weekday Headers */}
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {weekdays.map((dayLabel, idx) => (
               <div
                 key={idx}
-                onClick={() => {
+                className="py-1 text-center text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+              >
+                {dayLabel}
+              </div>
+            ))}
+          </div>
+
+          {/* Days Grid */}
+          {isLoading ? (
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {Array.from({ length: 35 }).map((_, idx) => (
+                <Skeleton
+                  key={idx}
+                  className="h-14 rounded-lg sm:h-[76px] md:h-[84px]"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {gridDays.map((day, idx) => {
+                const isSelected = Boolean(date && isSameDay(day, date));
+                const isCurrentMonth = isSameMonth(day, currentMonth);
+                const dateStr = format(day, "yyyy-MM-dd");
+
+                const dayTasks = tasks?.filter((item) => item.date === dateStr) ?? [];
+                const totalTasks = dayTasks.length;
+                const completedTasks = dayTasks.filter(
+                  (item) => item.status === "completed",
+                ).length;
+                const isAllDone =
+                  totalTasks > 0 && completedTasks === totalTasks;
+                const isTodayDay = isToday(day);
+                const isFutureDay = day > new Date();
+
+                const dayClasses = schedulesByDateStr[dateStr] ?? [];
+
+                const openDayModal = () => {
                   setDate(day);
                   setIsDayTasksOpen(true);
-                }}
-                className={cn(
-                  "relative h-14 sm:h-[72px] md:h-[80px] flex flex-col justify-between p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border cursor-pointer select-none transition-all duration-200",
-                  
-                  // Selection Ring
-                  isSelected && "ring-2 ring-primary ring-offset-2 dark:ring-offset-gray-900 z-10 scale-[1.02]",
-                  
-                  // Styles based on current/outside month and task status
-                  !isCurrentMonth 
-                    ? "text-slate-300 dark:text-slate-700 bg-slate-50/10 dark:bg-slate-900/10 border-transparent hover:bg-slate-50/20 dark:hover:bg-slate-900/20" 
-                    : totalTasks === 0
-                      ? "bg-slate-50/50 dark:bg-slate-800/20 border-slate-100 dark:border-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-800 dark:text-slate-200"
-                      : isAllDone
-                        ? completedColor === 'emerald'
-                          ? "bg-emerald-500 text-white border-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-500/10"
-                          : "bg-primary text-white border-primary hover:bg-primary-hover shadow-md shadow-primary/10"
-                        : cn(
-                            "bg-white dark:bg-gray-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm text-slate-800 dark:text-slate-200",
-                            isFutureDay && "border-dashed"
-                          )
-                )}
-              >
-                {/* Date Number and Today indicator */}
-                <div className="flex justify-between items-start w-full">
-                  <span className={cn(
-                    "text-xs sm:text-sm md:text-base font-extrabold tracking-tight",
-                    isTodayDay && !isAllDone && "text-primary dark:text-primary-foreground font-black bg-primary/10 dark:bg-primary/20 px-1.5 py-0.5 rounded-md text-[10px] sm:text-xs"
-                  )}>
-                    {format(day, 'd')}
-                  </span>
-                  
-                  {isTodayDay && (
-                    <span className={cn(
-                      "w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full shrink-0",
-                      isAllDone ? "bg-white" : "bg-primary"
-                    )} />
-                  )}
-                </div>
+                };
 
-                {/* Class Schedules Badges */}
-                {dayClasses.length > 0 && (
-                  <div className="flex flex-col gap-0.5 w-full mt-0.5 sm:mt-1 overflow-hidden">
-                    {dayClasses.slice(0, 2).map(({ schedule, cls }) => (
-                      <div
-                        key={schedule.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/classes/${cls.id}`);
-                        }}
+                return (
+                  <div
+                    key={idx}
+                    className={cn(
+                      "relative flex h-14 flex-col justify-between rounded-lg border p-1.5 select-none transition-colors sm:h-[76px] sm:p-2 md:h-[84px]",
+                      isSelected &&
+                        "z-10 ring-2 ring-primary ring-offset-2 ring-offset-background",
+                      !isCurrentMonth
+                        ? "border-transparent bg-muted/20 text-muted-foreground/45 hover:bg-muted/35"
+                        : totalTasks === 0
+                          ? "border-border/70 bg-muted/25 text-foreground hover:bg-muted/50"
+                          : isAllDone
+                            ? completedColor === "success"
+                              ? "border-success bg-success text-success-foreground hover:bg-success/90"
+                              : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                            : cn(
+                                "border-border bg-card text-card-foreground hover:border-foreground/25 hover:bg-muted/30",
+                                isFutureDay && "border-dashed",
+                              ),
+                    )}
+                  >
+                    <button
+                      type="button"
+                      aria-label={format(day, "EEEE, d MMMM yyyy", {
+                        locale: currentLocale,
+                      })}
+                      onClick={openDayModal}
+                      className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+
+                    {/* Date Number and Today indicator */}
+                    <div className="pointer-events-none flex w-full items-start justify-between">
+                      <span
                         className={cn(
-                          "text-[8px] sm:text-[9px] md:text-[10px] font-bold px-1 py-0.5 sm:py-1 rounded transition-colors truncate w-full flex items-center justify-between z-10",
-                          isAllDone
-                            ? "bg-white/20 text-white hover:bg-white/30 border border-white/10"
-                            : "bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/60 border border-sky-100 dark:border-sky-900/50"
+                          "text-xs font-semibold tracking-tight tabular-nums sm:text-sm",
+                          isTodayDay &&
+                            !isAllDone &&
+                            "rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary",
                         )}
                       >
-                        <span className="truncate">{cls.name}</span>
-                        <span className={cn(
-                          "shrink-0 opacity-80 text-[7px] sm:text-[8px] font-normal ml-1 font-mono",
-                          isAllDone ? "text-white/90" : "text-sky-500 dark:text-sky-400"
-                        )}>
-                          {schedule.startTime}
-                        </span>
-                      </div>
-                    ))}
-                    {dayClasses.length > 2 && (
-                      <span className={cn(
-                        "text-[7px] sm:text-[8px] font-bold self-end pr-1",
-                        isAllDone ? "text-white/80" : "text-slate-400 dark:text-slate-500"
-                      )}>
-                        +{dayClasses.length - 2} {language === 'id' ? 'lainnya' : 'more'}
+                        {format(day, "d")}
                       </span>
-                    )}
-                  </div>
-                )}
 
-                {/* Task Indicators */}
-                {totalTasks > 0 && (
-                  <div className="flex flex-col items-center gap-0.5 sm:gap-1 mt-auto w-full">
-                    {/* Completion Fraction */}
-                    <span className={cn(
-                      "text-[9px] sm:text-[10px] font-bold tracking-wide",
-                      isAllDone ? "text-white/90" : "text-slate-500 dark:text-slate-400"
-                    )}>
-                      {completedTasks}/{totalTasks}
-                    </span>
-
-                    {/* Dots Indicators */}
-                    <div className="flex flex-wrap gap-0.5 sm:gap-1 justify-center max-w-full">
-                      {dayTasks.map((task) => (
+                      {isTodayDay && (
                         <span
-                          key={task.id}
+                          aria-hidden="true"
                           className={cn(
-                            "w-1 h-1 sm:w-1.25 sm:h-1.25 md:w-1.5 md:h-1.5 rounded-full transition-colors duration-200",
-                            task.status === 'completed'
-                              ? isAllDone 
-                                ? "bg-white"
-                                : completedColor === 'emerald'
-                                  ? "bg-emerald-500"
-                                  : "bg-primary"
-                              : "bg-danger"
+                            "size-1.5 shrink-0 rounded-full",
+                            isAllDone
+                              ? "bg-current"
+                              : "bg-primary",
                           )}
                         />
-                      ))}
+                      )}
                     </div>
+
+                    {/* Class Schedules Chips */}
+                    {dayClasses.length > 0 && (
+                      <div className="relative z-10 mt-0.5 flex w-full flex-col gap-0.5 overflow-hidden">
+                        {dayClasses.slice(0, 2).map(({ schedule, cls }) => (
+                          <button
+                            key={schedule.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/classes/${cls.id}`);
+                            }}
+                            className={cn(
+                              "z-10 flex w-full items-center justify-between truncate rounded px-1 py-0.5 text-left text-[9px] font-medium transition-colors sm:text-[10px]",
+                              isAllDone
+                                ? "border border-current/15 bg-background/15 text-current hover:bg-background/25"
+                                : "border border-primary/15 bg-primary/10 text-primary hover:bg-primary/15",
+                            )}
+                          >
+                            <span className="truncate">{cls.name}</span>
+                            <span className="ml-1 shrink-0 font-mono text-[8px] opacity-80 tabular-nums">
+                              {schedule.startTime}
+                            </span>
+                          </button>
+                        ))}
+                        {dayClasses.length > 2 && (
+                          <span
+                            className={cn(
+                              "self-end pr-0.5 text-[8px] font-medium tabular-nums",
+                              isAllDone
+                                ? "text-current/80"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {t("calendarPage.moreClasses", {
+                              count: dayClasses.length - 2,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Task Indicators */}
+                    {totalTasks > 0 && (
+                      <div className="mt-auto flex w-full flex-col items-center gap-0.5">
+                        <span
+                          className={cn(
+                            "text-[10px] font-medium tabular-nums",
+                            isAllDone
+                              ? "text-current/90"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {completedTasks}/{totalTasks}
+                        </span>
+
+                        <div className="flex max-w-full flex-wrap justify-center gap-0.5 sm:gap-1">
+                          {dayTasks.map((task) => (
+                            <span
+                              key={task.id}
+                              className={cn(
+                                "size-1 rounded-full sm:size-1.5",
+                                task.status === "completed"
+                                  ? isAllDone
+                                    ? "bg-current"
+                                    : completedColor === "success"
+                                      ? "bg-success"
+                                      : "bg-primary"
+                                  : "bg-destructive",
+                              )}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
 
         {/* Legend and Completed Color Selector */}
-        <div className="flex flex-col sm:flex-row justify-between items-center mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-slate-100 dark:border-slate-800 gap-3">
-          {/* Completed Color Selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              {language === 'id' ? "Warna Selesai:" : "Completed Color:"}
+        <CardFooter className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("calendarPage.completedColorLabel")}
             </span>
-            <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-full">
-              <button
-                onClick={() => setCompletedColor('violet')}
-                className={cn(
-                  "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 flex items-center gap-1.5 cursor-pointer",
-                  completedColor === 'violet'
-                    ? "bg-white dark:bg-slate-700 text-primary shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                )}
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
-                Violet
-              </button>
-              <button
-                onClick={() => setCompletedColor('emerald')}
-                className={cn(
-                  "text-xs px-3.5 py-1.5 rounded-full font-bold transition-all duration-200 flex items-center gap-1.5 cursor-pointer",
-                  completedColor === 'emerald'
-                    ? "bg-white dark:bg-slate-700 text-emerald-600 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                )}
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                Emerald
-              </button>
-            </div>
+            <Tabs
+              value={completedColor}
+              onValueChange={(value) =>
+                setCompletedColor(value === "primary" ? "primary" : "success")
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="primary" className="text-xs">
+                  <span className="size-2 rounded-full bg-primary" />
+                  {t("calendarPage.colorPrimary")}
+                </TabsTrigger>
+                <TabsTrigger value="success" className="text-xs">
+                  <span className="size-2 rounded-full bg-success" />
+                  {t("calendarPage.colorSuccess")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
 
-          {/* Legend */}
-          <div className="flex flex-wrap justify-center gap-5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-            <div className="flex items-center gap-2">
-              <span className={cn(
-                "w-3 h-3 rounded-full shadow-sm shrink-0",
-                completedColor === 'emerald' ? "bg-emerald-500" : "bg-primary"
-              )} />
-              <span>{language === 'id' ? "Semua Selesai" : "All Done"}</span>
+          <div className="flex flex-wrap justify-center gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "size-2.5 shrink-0 rounded-full",
+                  completedColor === "success" ? "bg-success" : "bg-primary",
+                )}
+              />
+              <span>{t("calendarPage.legendAllDone")}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-danger shadow-sm shrink-0" />
-              <span>{language === 'id' ? "Belum Selesai" : "Uncompleted"}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2.5 shrink-0 rounded-full bg-destructive" />
+              <span>{t("calendarPage.legendUncompleted")}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full border border-dashed border-slate-300 dark:border-slate-600 shrink-0" />
-              <span>{language === 'id' ? "Mendatang" : "Future"}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground" />
+              <span>{t("calendarPage.legendFuture")}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 shrink-0" />
-              <span>{language === 'id' ? "Tanpa Tugas" : "No Tasks"}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2.5 shrink-0 rounded-full border border-border bg-muted" />
+              <span>{t("calendarPage.legendNoTasks")}</span>
             </div>
           </div>
-        </div>
+        </CardFooter>
       </Card>
 
       {/* Day Tasks Manager Dialog */}
       <Dialog open={isDayTasksOpen} onOpenChange={setIsDayTasksOpen}>
-        <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto w-[90vw]">
+        <DialogContent className="max-h-[85vh] w-[90vw] overflow-y-auto sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center text-lg">
-              <Icon name="calendar_today" className="w-5 h-5 mr-2 text-primary" />
-              {date ? format(date, "EEEE, d MMMM yyyy", { locale: currentLocale }) : t('calendarPage.selectDateText')}
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="size-4 text-primary" aria-hidden="true" />
+              {date
+                ? format(date, "EEEE, d MMMM yyyy", { locale: currentLocale })
+                : t("calendarPage.selectDateText")}
             </DialogTitle>
-            <DialogDescription>
-              {t('calendarPage.listDesc')}
-            </DialogDescription>
+            <DialogDescription>{t("calendarPage.listDesc")}</DialogDescription>
           </DialogHeader>
 
-          <div className="py-4 space-y-4">
+          <div className="space-y-3 py-2">
             {selectedDateTasks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-sm py-10">
-                <Icon name="event_busy" className="w-12 h-12 mb-3 text-slate-200 dark:text-slate-700" />
-                {t('calendarPage.emptyState')}
+              <div className="flex flex-col items-center justify-center py-10 text-center text-sm text-muted-foreground">
+                <CalendarX
+                  className="mb-3 size-10 text-muted-foreground/50"
+                  aria-hidden="true"
+                />
+                {t("calendarPage.emptyState")}
               </div>
             ) : (
-              <ul className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
-                {selectedDateTasks.map(task => {
-                  const cls = task.classId ? classes?.find(c => c.id === task.classId) : null;
-                  const subj = task.subjectId ? subjects?.find(s => s.id === task.subjectId) : null;
-                  
+              <ul className="max-h-[50vh] space-y-2.5 overflow-y-auto pr-1">
+                {selectedDateTasks.map((task) => {
+                  const cls = task.classId
+                    ? classes?.find((c) => c.id === task.classId)
+                    : null;
+                  const subj = task.subjectId
+                    ? subjects?.find((s) => s.id === task.subjectId)
+                    : null;
+
                   return (
-                    <li 
-                      key={task.id} 
+                    <li
+                      key={task.id}
                       className={cn(
-                        "flex items-start justify-between p-4 rounded-2xl border transition-all cursor-pointer",
-                        task.status === 'completed' 
-                          ? "bg-gray-50/30 dark:bg-gray-900/10 border-gray-100 dark:border-gray-800 opacity-60" 
-                          : "bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 shadow-sm hover:border-primary/30 hover:shadow-md"
+                        "flex items-start justify-between gap-2 rounded-lg border p-3.5 transition-colors",
+                        task.status === "completed"
+                          ? "border-border/60 bg-muted/30 opacity-65"
+                          : "border-border bg-card hover:border-foreground/25 hover:bg-muted/30",
                       )}
-                      onClick={() => openEditTaskDialog(task)}
                     >
-                      <div className="flex items-start flex-1 text-left w-full">
-                        <SimpleTooltip content={task.status === 'completed' ? t('calendarPage.tooltipMarkUndone') : t('calendarPage.tooltipMarkDone')}>
-                          <button 
-                            className="mt-0.5 mr-3 shrink-0 cursor-pointer"
-                            onClick={(e) => {
-                               e.stopPropagation();
-                               toggleTaskStatus(task.id);
-                            }}
-                          >
-                            {task.status === 'completed' 
-                              ? <Icon name="check_circle" className="w-5 h-5 text-emerald-500 hover:text-emerald-600" />
-                              : <Icon name="radio_button_unchecked" className="w-5 h-5 text-gray-300 dark:text-gray-600 hover:text-primary" />
+                      <div className="flex w-full flex-1 items-start text-left">
+                        <SimpleTooltip
+                          content={
+                            task.status === "completed"
+                              ? t("calendarPage.tooltipMarkUndone")
+                              : t("calendarPage.tooltipMarkDone")
+                          }
+                        >
+                          <button
+                            type="button"
+                            disabled={busyTaskId === task.id}
+                            aria-label={
+                              task.status === "completed"
+                                ? t("calendarPage.tooltipMarkUndone")
+                                : t("calendarPage.tooltipMarkDone")
                             }
+                            className="mt-0.5 mr-3 shrink-0 cursor-pointer text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
+                            onClick={() => void handleToggleTask(task.id)}
+                          >
+                            {task.status === "completed" ? (
+                              <CheckCircle2
+                                className="size-5 text-success"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle className="size-5" aria-hidden="true" />
+                            )}
                           </button>
                         </SimpleTooltip>
-                        
-                        <div className="flex-1 min-w-0">
-                          <div className="flex flex-wrap gap-1 mb-1 items-center">
-                            <span className={cn(
-                              "text-sm font-bold block mr-2",
-                              task.status === 'completed' ? "text-gray-400 line-through" : "text-text dark:text-white"
-                            )}>
+
+                        <button
+                          type="button"
+                          onClick={() => openEditTaskDialog(task)}
+                          className="min-w-0 flex-1 cursor-pointer space-y-1.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "mr-1 text-sm font-semibold",
+                                task.status === "completed"
+                                  ? "text-muted-foreground line-through"
+                                  : "text-foreground",
+                              )}
+                            >
                               {task.title}
                             </span>
-                            {cls && <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 border-primary/20 text-primary bg-primary/5 rounded-lg">{cls.name}</Badge>}
-                            {subj && <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 border-secondary/20 text-secondary bg-secondary/5 rounded-lg">{subj.name}</Badge>}
+                            {cls && <Badge variant="outline">{cls.name}</Badge>}
+                            {subj && (
+                              <Badge variant="secondary">{subj.name}</Badge>
+                            )}
                           </div>
-                          
+
                           {(task.startTime || task.endTime) && (
-                            <div className="flex items-center text-[11px] text-gray-500 dark:text-gray-400 mb-1.5 font-medium">
-                              <Icon name="schedule" className="w-3.5 h-3.5 mr-1 text-primary/60" />
-                              {task.startTime || "?"} {task.endTime ? `- ${task.endTime}` : ""}
+                            <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
+                              <Clock className="size-3.5" aria-hidden="true" />
+                              {task.startTime || "?"}{" "}
+                              {task.endTime ? `- ${task.endTime}` : ""}
                             </div>
                           )}
 
                           {task.description && (
-                            <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-2 leading-relaxed">
+                            <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
                               {task.description}
                             </p>
                           )}
-                          
+
                           {task.deadline && (
-                            <div className="flex items-center text-[10px] text-danger mb-2 font-bold bg-danger/5 px-2 py-0.5 w-max rounded-lg capitalize border border-danger/10">
-                               <span>{t('calendarPage.deadlinePrefix')} {format(new Date(task.deadline), "d MMM yyyy, HH:mm", { locale: currentLocale }).replace(", 00:00", "")}</span>
-                            </div>
+                            <Badge variant="destructive" className="tabular-nums">
+                              {t("calendarPage.deadlinePrefix")}{" "}
+                              {format(
+                                new Date(task.deadline),
+                                "d MMM yyyy, HH:mm",
+                                { locale: currentLocale },
+                              ).replace(", 00:00", "")}
+                            </Badge>
                           )}
 
-                          {(task.tags && task.tags.length > 0) && (
-                            <div className="flex flex-wrap gap-1 mt-2">
-                               {task.tags.map(tag => (
-                                 <Badge key={tag} variant="secondary" className="text-[9px] bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold px-2 py-0 rounded-md">
-                                   {tag}
-                                 </Badge>
-                               ))}
+                          {task.tags && task.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {task.tags.map((tag) => (
+                                <Badge key={tag} variant="secondary">
+                                  {tag}
+                                </Badge>
+                              ))}
                             </div>
                           )}
-                        </div>
-                      </div>
-                      
-                      <SimpleTooltip content={t('calendarPage.tooltipDelete')}>
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteTask(task.id);
-                          }}
-                          className="p-2 ml-2 text-slate-300 dark:text-slate-600 hover:text-danger hover:bg-danger/5 rounded-xl transition-colors shrink-0 cursor-pointer"
-                        >
-                          <Icon name="delete" className="w-4 h-4" />
                         </button>
+                      </div>
+
+                      <SimpleTooltip content={t("calendarPage.tooltipDelete")}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={busyTaskId === task.id}
+                          aria-label={t("calendarPage.tooltipDelete")}
+                          onClick={() => setTaskToDelete(task)}
+                          className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
                       </SimpleTooltip>
                     </li>
                   );
@@ -480,28 +641,65 @@ export function CalendarView() {
             )}
           </div>
 
-          <DialogFooter className="flex flex-row justify-between items-center w-full gap-2 border-t pt-4 border-slate-100 dark:border-slate-800">
-            <Button variant="outline" className="cursor-pointer" onClick={() => setIsDayTasksOpen(false)}>
-              {t('common.close')}
+          <DialogFooter className="flex-row justify-between sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDayTasksOpen(false)}
+            >
+              {t("common.close")}
             </Button>
-            <Button className="cursor-pointer" onClick={() => {
-              setIsDayTasksOpen(false);
-              openNewTaskDialog();
-            }}>
-              <Icon name="add" className="w-4 h-4 mr-2" />
-              {t('calendarPage.btnAdd')}
+            <Button
+              type="button"
+              onClick={() => {
+                setIsDayTasksOpen(false);
+                openNewTaskDialog();
+              }}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("calendarPage.btnAdd")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <TaskDialog 
-        open={isDialogOpen} 
-        onOpenChange={setIsDialogOpen} 
-        defaultDate={date} 
+      <TaskDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        defaultDate={date}
         taskToEdit={taskToEdit}
       />
+
+      <AlertDialog
+        open={taskToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setTaskToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              {t("calendarPage.tooltipDelete")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("calendarPage.deleteConfirm")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingTask}>
+              {t("calendarPage.btnCancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeletingTask}
+              onClick={handleConfirmDeleteTask}
+            >
+              {t("calendarPage.btnRemove")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
-

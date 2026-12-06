@@ -6,21 +6,28 @@ export interface AttendanceDraft {
   status: AttendanceStatus;
 }
 
+export interface AttendanceStatItem {
+  key: AttendanceStatus;
+  name: string;
+  value: number;
+  fill: string;
+}
+
 export class AttendanceService {
-  static calculateStatistics(drafts: Record<string, AttendanceDraft>) {
+  static calculateStatistics(drafts: Record<string, AttendanceDraft>): AttendanceStatItem[] {
     let hadir = 0, sakit = 0, izin = 0, alpa = 0;
-    Object.values(drafts).forEach(d => {
+    Object.values(drafts).forEach((d) => {
       if (d.status === 'hadir') hadir++;
       else if (d.status === 'sakit') sakit++;
       else if (d.status === 'izin') izin++;
       else if (d.status === 'alpa') alpa++;
     });
-    
+
     return [
-      { name: 'Hadir', value: hadir, fill: '#10b981' }, 
-      { name: 'Sakit', value: sakit, fill: '#f59e0b' }, 
-      { name: 'Izin',  value: izin, fill: '#3b82f6' }, 
-      { name: 'Alpa',  value: alpa, fill: '#f43f5e' }, 
+      { key: 'hadir', name: 'Hadir', value: hadir, fill: 'var(--success)' },
+      { key: 'sakit', name: 'Sakit', value: sakit, fill: 'var(--warning)' },
+      { key: 'izin', name: 'Izin', value: izin, fill: 'var(--muted-foreground)' },
+      { key: 'alpa', name: 'Alpa', value: alpa, fill: 'var(--destructive)' },
     ];
   }
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { Image as ImageIcon, ImagePlus, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -8,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -95,7 +95,7 @@ export function ImageEmbedDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className={cn('sm:max-w-lg max-h-[90vh] overflow-y-auto', isDark ? 'dark' : 'light')}>
         <DialogHeader>
           <DialogTitle>{t('documentEditor.imageDialogTitle')}</DialogTitle>
           <DialogDescription>
@@ -104,16 +104,9 @@ export function ImageEmbedDialog({
         </DialogHeader>
 
         {onPickLocalImage && (
-          <div
-            className={cn(
-              'flex items-center justify-between gap-3 rounded-2xl border p-3.5',
-              isDark
-                ? 'bg-gray-900/60 border-white/10'
-                : 'bg-gray-50 border-gray-200',
-            )}
-          >
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/50 p-3.5">
             <div className="min-w-0">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-medium text-foreground">
                 {t('documentEditor.imageLocalAssetTitle')}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -126,12 +119,13 @@ export function ImageEmbedDialog({
               size="sm"
               disabled={isInsertingLocalImage}
               onClick={handleChooseLocalImage}
-              className="rounded-full flex-none"
+              className="flex-none"
             >
-              <Icon
-                name={isInsertingLocalImage ? 'sync' : 'add_photo_alternate'}
-                className={cn('w-4 h-4', isInsertingLocalImage && 'motion-safe:animate-spin')}
-              />
+              {isInsertingLocalImage ? (
+                <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+              ) : (
+                <ImagePlus className="size-4" aria-hidden="true" />
+              )}
               {isInsertingLocalImage
                 ? t('notesPage.insertingImage')
                 : t('documentEditor.imageChooseLocal')}
@@ -154,10 +148,9 @@ export function ImageEmbedDialog({
               placeholder={t('documentEditor.imageUrlPlaceholder')}
               aria-invalid={errorKey ? 'true' : undefined}
               aria-describedby={errorKey ? errorId : undefined}
-              className="rounded-xl"
             />
             {errorKey && (
-              <p id={errorId} role="alert" className="text-xs text-danger">
+              <p id={errorId} role="alert" className="text-xs text-destructive">
                 {t(errorKey)}
               </p>
             )}
@@ -171,34 +164,27 @@ export function ImageEmbedDialog({
               value={alt}
               onChange={(e) => setAlt(e.target.value)}
               placeholder={t('documentEditor.imageAltPlaceholder')}
-              className="rounded-xl"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">
+            <span className="text-sm font-medium text-foreground">
               {t('documentEditor.imageLayoutLabel')}
             </span>
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('documentEditor.imageLayoutLabel')}>
               {LAYOUT_OPTIONS.map((option) => {
                 const selected = layout === option;
                 return (
-                  <button
+                  <Button
                     key={option}
                     type="button"
+                    variant={selected ? 'default' : 'outline'}
+                    size="sm"
                     aria-pressed={selected}
                     onClick={() => setLayout(option)}
-                    className={cn(
-                      'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-                      selected
-                        ? 'bg-primary text-white border-primary'
-                        : isDark
-                          ? 'bg-gray-900 border-white/15 text-white/80 hover:border-white/30'
-                          : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300',
-                    )}
                   >
                     {layoutLabel(option)}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -215,7 +201,7 @@ export function ImageEmbedDialog({
                 value={width}
                 onChange={(e) => setWidth(e.target.value)}
                 placeholder="40%"
-                className="rounded-xl max-w-40"
+                className="max-w-40"
               />
             </div>
           )}
@@ -225,12 +211,11 @@ export function ImageEmbedDialog({
               type="button"
               variant="ghost"
               onClick={() => onOpenChange(false)}
-              className="rounded-full"
             >
               {t('common.cancel')}
             </Button>
-            <Button type="submit" className="rounded-full">
-              <Icon name="image" className="w-4 h-4" />
+            <Button type="submit">
+              <ImageIcon className="size-4" aria-hidden="true" />
               {t('documentEditor.insertImageSubmit')}
             </Button>
           </DialogFooter>

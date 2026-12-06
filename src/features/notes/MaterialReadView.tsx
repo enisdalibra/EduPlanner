@@ -1,10 +1,15 @@
-import React, { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
+import { ArrowLeft, Loader2, Pencil, Presentation, Trash2 } from "lucide-react";
 import { db } from "@/db/database";
 import { deleteNote } from "./api";
-import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import { NoteDeleteDialog } from "./components/NotesHubShared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ContentZoomControls } from "@/components/ui/ContentZoomControls";
+import { MarkdownRenderer } from "@/components/ui/MarkdownRenderer";
+import { Separator } from "@/components/ui/separator";
 import { useContentZoom } from "@/hooks/useContentZoom";
 import { useIsDark } from "@/hooks/useTheme";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -12,7 +17,6 @@ import { format } from "date-fns";
 import { id as localeId, enUS as localeEn } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -22,6 +26,9 @@ export function MaterialReadView() {
   const isDark = useIsDark();
   const { t, language } = useTranslation();
   const currentLocale = language === "id" ? localeId : localeEn;
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const note = useLiveQuery(
     () => (id ? db.notes.get(id) : Promise.resolve(undefined)),
@@ -36,49 +43,49 @@ export function MaterialReadView() {
     if (note === null) navigate("/materials", { replace: true });
   }, [note, navigate]);
 
-  // Keyboard: Esc → back
+  // Keyboard: Esc → back (unless a dialog/lightbox is open)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") navigate("/materials");
+      if (e.key === "Escape") {
+        if (
+          e.defaultPrevented ||
+          deleteDialogOpen ||
+          document.querySelector('[data-slot="alert-dialog-content"], dialog.mermaid-lightbox[open]')
+        ) {
+          return;
+        }
+        navigate("/materials");
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [navigate]);
+  }, [deleteDialogOpen, navigate]);
 
   const assignedClasses = (note?.classIds ?? (note?.classId ? [note.classId] : []))
     .map((classId) => classes?.find((c) => c.id === classId))
     .filter(Boolean);
   const subj = note?.subjectId ? subjects?.find((s) => s.id === note.subjectId) : null;
 
-  const handleDelete = async () => {
-    if (!note) return;
-    if (confirm(t("notesPage.confirmDelete"))) {
+  const handleConfirmDelete = async () => {
+    if (!note || isDeleting) return;
+    setIsDeleting(true);
+    try {
       await deleteNote(note.id);
       toast.success(t("notesPage.successDelete"));
       navigate("/materials");
+    } catch {
+      toast.error(t("notesPage.errorSave"));
+    } finally {
+      setIsDeleting(false);
+      setDeleteDialogOpen(false);
     }
   };
-
-  // ── Theme tokens ────────────────────────────────────────────────────────────
-  const bg      = isDark ? "bg-gray-950" : "bg-white";
-  const text     = isDark ? "text-white" : "text-gray-900";
-  const textMuted = isDark ? "text-white/50" : "text-gray-400";
-  const border   = isDark ? "border-white/10" : "border-gray-100";
-  const hudBg    = isDark ? "bg-gray-900/80 border-white/10" : "bg-white/80 border-gray-200";
-  const btnGhost = isDark
-    ? "hover:bg-white/10 text-white/70 hover:text-white"
-    : "hover:bg-gray-100 text-gray-500 hover:text-gray-800";
-  const btnPrimary = "bg-primary hover:bg-primary/90 text-white shadow-sm shadow-primary/30";
-  const footerBg = isDark ? "bg-gray-900/90 border-white/10" : "bg-white/90 border-gray-100";
-  const dangerBtn = isDark
-    ? "text-red-400 hover:text-red-300 hover:bg-red-500/10"
-    : "text-red-500 hover:text-red-600 hover:bg-red-50";
 
   // ── Loading ─────────────────────────────────────────────────────────────────
   if (note === undefined) {
     return (
-      <div className={cn("min-h-screen flex items-center justify-center", bg)}>
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      <div className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}>
+        <Loader2 className="size-8 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
   }
@@ -86,27 +93,23 @@ export function MaterialReadView() {
   if (!note) return null;
 
   return (
-    <div className={cn("min-h-screen flex flex-col", bg, text)}>
+    <div className={cn("flex min-h-screen flex-col bg-background text-foreground", isDark && "dark")}>
 
-      {/* ── Top HUD ── */}
-      <header className={cn(
-        "sticky top-0 z-40 flex items-center justify-between px-4 py-2.5 backdrop-blur-md border-b",
-        hudBg
-      )}>
+      {/* ── Top HUD (UI Chrome) ── */}
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border bg-background/85 px-4 py-2.5 backdrop-blur-md">
         {/* Back */}
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => navigate("/materials")}
-          className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all",
-            btnGhost
-          )}
         >
-          <Icon name="arrow_back" className="w-4 h-4" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           <span>{t("materialsPage.title")}</span>
-        </button>
+        </Button>
 
         {/* Center: title */}
-        <span className={cn("text-sm font-semibold truncate max-w-xs text-center hidden md:block", isDark ? "text-white/50" : "text-gray-400")}>
+        <span className="hidden max-w-xs truncate text-center text-sm font-medium text-muted-foreground md:block">
           {note.title}
         </span>
 
@@ -117,26 +120,25 @@ export function MaterialReadView() {
             variant="surface"
             isDark={isDark}
           />
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => navigate(`/materials/${note.id}/edit`)}
-            className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all",
-              btnGhost
-            )}
+            aria-label={t("notesPage.btnEdit")}
           >
-            <Icon name="edit" className="w-4 h-4" />
+            <Pencil className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("notesPage.btnEdit")}</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            size="sm"
             onClick={() => navigate(`/materials/${note.id}/present`)}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all",
-              btnPrimary
-            )}
+            aria-label={t("materialsPage.presentBtn")}
           >
-            <Icon name="slideshow" className="w-4 h-4" />
+            <Presentation className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("materialsPage.presentBtn")}</span>
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -146,48 +148,45 @@ export function MaterialReadView() {
           data-testid="material-content-viewport"
           data-content-zoom={contentZoom.zoom}
           style={contentZoom.viewportStyle}
-          className="content-zoom-viewport max-w-3xl mx-auto px-6 sm:px-10 py-12"
+          className="content-zoom-viewport mx-auto max-w-3xl px-6 py-12 sm:px-10"
         >
 
           {/* Meta badges */}
-          <div className="flex flex-wrap gap-2 mb-8 items-center">
-            <span className={cn(
-              "text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full",
-              isDark ? "bg-white/10 text-white/50" : "bg-gray-100 text-gray-400"
-            )}>
+          <div className="mb-6 flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">
               {format(note.createdAt, "d MMMM yyyy", { locale: currentLocale })}
-            </span>
+            </Badge>
             {assignedClasses.map((cls) => cls && (
-              <span key={cls.id} className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-3 py-1 rounded-full">
+              <Badge key={cls.id} variant="outline" className="border-primary/30 text-primary">
                 {cls.name}
-              </span>
+              </Badge>
             ))}
             {assignedClasses.length === 0 && (
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-500 bg-gray-100 dark:bg-white/10 px-3 py-1 rounded-full">
+              <Badge variant="outline">
                 {t("materialsPage.generalAccess")}
-              </span>
+              </Badge>
             )}
             {subj && (
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-500/10 px-3 py-1 rounded-full">
+              <Badge variant="success">
                 {subj.name}
-              </span>
+              </Badge>
             )}
           </div>
 
           {/* Title */}
-          <h1 className={cn("text-3xl sm:text-4xl font-black leading-tight tracking-tight mb-10", text)}>
+          <h1 className="mb-8 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
             {note.title}
           </h1>
 
           {/* Divider */}
-          <div className={cn("w-16 h-0.5 bg-primary rounded-full mb-10")} />
+          <Separator className="mb-10" />
 
           {/* Markdown content */}
           <div className={cn(
             "prose md:prose-lg dark:prose-invert max-w-none markdown-body",
             isDark && "prose-invert"
           )}>
-            <MarkdownRenderer>
+            <MarkdownRenderer isDark={isDark}>
               {note.content || ""}
             </MarkdownRenderer>
           </div>
@@ -198,33 +197,37 @@ export function MaterialReadView() {
       </main>
 
       {/* ── Footer — only destructive + back; primary actions live in header ── */}
-      <footer className={cn(
-        "sticky bottom-0 z-40 flex items-center justify-between px-4 py-2.5 backdrop-blur-md border-t",
-        footerBg
-      )}>
+      <footer className="sticky bottom-0 z-40 flex items-center justify-between border-t border-border bg-background/90 px-4 py-2.5 backdrop-blur-md">
         {/* Delete */}
-        <button
-          onClick={handleDelete}
-          className={cn(
-            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-all",
-            dangerBtn
-          )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setDeleteDialogOpen(true)}
+          aria-label={t("notesPage.btnDelete")}
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
-          <Icon name="delete" className="w-4 h-4" />
+          <Trash2 className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t("notesPage.btnDelete")}</span>
-        </button>
+        </Button>
 
         {/* Close */}
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => navigate("/materials")}
-          className={cn(
-            "px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-            btnGhost
-          )}
         >
           {t("notesPage.btnClose")}
-        </button>
+        </Button>
       </footer>
+
+      <NoteDeleteDialog
+        open={deleteDialogOpen}
+        isDeleting={isDeleting}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
