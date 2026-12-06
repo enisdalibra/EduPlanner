@@ -181,8 +181,8 @@ below the wrong layer.
 ### Buttons
 
 Use `src/components/ui/button.tsx` (`variant`: `default`, `secondary`,
-`outline`, `ghost`, `destructive`, `link`; `size`: `xs`, `sm`, `default`, `lg`,
-`icon`, `icon-sm`, `icon-lg`).
+`outline`, `ghost`, `destructive`, `success`, `warning`, `link`; `size`:
+`xs`, `sm`, `default`, `lg`, `icon`, `icon-xs`, `icon-sm`, `icon-lg`).
 
 Buttons must:
 

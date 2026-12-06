@@ -254,11 +254,18 @@ export function NoteEditView({
   }, [handleSave, navigate, backPath]);
 
   const wordCount = countWords(content);
+  const selectClassName =
+    "h-7 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60";
 
   // ── Loading ──────────────────────────────────────────────────────────────────
   if (!initialized) {
     return (
-      <div className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}>
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label={t("documentEditor.loadingEditor")}
+        className={cn("flex min-h-screen items-center justify-center bg-background", isDark && "dark")}
+      >
         <Loader2 className="size-8 text-primary motion-safe:animate-spin" aria-hidden="true" />
       </div>
     );
@@ -347,7 +354,7 @@ export function NoteEditView({
             onChange={(e) => setSelectedClassId(e.target.value)}
             disabled={isReadOnly}
             aria-label={t("notesPage.labelClass")}
-            className="h-7 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className={selectClassName}
           >
             <option value="all">{t("notesPage.allClasses")}</option>
             {classes?.map((c) => (
@@ -364,7 +371,7 @@ export function NoteEditView({
           onChange={(e) => setSelectedSubjectId(e.target.value)}
           disabled={isReadOnly}
           aria-label={t("notesPage.labelSubject")}
-          className="h-7 rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+          className={selectClassName}
         >
           <option value="none">{t("notesPage.noSubject")}</option>
           {availableSubjects.map((s) => (

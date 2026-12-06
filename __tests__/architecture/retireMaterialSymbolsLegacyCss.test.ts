@@ -108,6 +108,9 @@ describe("ENI-187 Retire Material Symbols, Purge Legacy CSS Debt, & Rewrite desi
       expect(content, `${relPath} must not contain rounded-3xl`).not.toContain(
         "rounded-3xl",
       );
+      expect(content, `${relPath} must not contain legacy .panel class`).not.toMatch(
+        /className\s*=\s*(?:["'`][^"'`]*\bpanel(?:-lg)?\b|\{[^}]*["'`][^"'`]*\bpanel(?:-lg)?\b)/,
+      );
       expect(content, `${relPath} must not contain legacy .btn-*`).not.toMatch(
         /\bbtn-(?:primary|danger|success|ghost)\b/,
       );
