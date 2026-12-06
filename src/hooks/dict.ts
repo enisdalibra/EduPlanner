@@ -438,7 +438,16 @@ export const dict = {
       imageErrorMismatch: "Tipe atau ekstensi berkas tidak sesuai dengan isi gambar sebenarnya.",
       imageErrorTooLarge: "Ukuran gambar melebihi batas maksimum 2 MB setelah optimasi.",
       imageErrorProcessFailed: "Gagal memproses gambar. Coba berkas gambar lain.",
-      imageErrorContentLimit: "Isi catatan melebihi batas panjang maksimum untuk menyisipkan gambar."
+      imageErrorContentLimit: "Isi catatan melebihi batas panjang maksimum untuk menyisipkan gambar.",
+      searchPlaceholder: "Cari judul atau isi catatan...",
+      filterAllClasses: "Semua Kelas",
+      filterAllSubjects: "Semua Mapel",
+      filterEmptyTitle: "Tidak ada catatan yang cocok",
+      filterEmptyDesc: "Coba ubah kata kunci pencarian atau filter kelas dan mata pelajaran.",
+      resetFilters: "Reset Filter",
+      deleteDialogTitle: "Hapus Catatan?",
+      deleteDialogDesc: "Catatan ini akan dihapus secara permanen dan tidak dapat dikembalikan.",
+      deleteDialogConfirm: "Hapus Permanen"
     },
     materialsPage: {
       title: "Materi Ajar",
@@ -909,7 +918,10 @@ export const dict = {
       previewTableClassEnrollments: "Keanggotaan Kelas",
       previewTableMediaAssets: "Aset Gambar Lokal",
       successImport: "Data berhasil diimpor!",
-      errorImport: "Format file tidak valid atau terjadi kesalahan"
+      errorImport: "Format file tidak valid atau terjadi kesalahan",
+      selectLanguagePlaceholder: "Pilih bahasa",
+      selectThemePlaceholder: "Pilih tema",
+      importFileTitle: "Pilih file backup JSON"
     },
     timeTracker: {
       btnStart: "Mulai Mengajar",
@@ -1545,7 +1557,16 @@ export const dict = {
       imageErrorMismatch: "File type or extension does not match the actual image contents.",
       imageErrorTooLarge: "Image size exceeds the 2 MB maximum limit after optimization.",
       imageErrorProcessFailed: "Failed to process image. Please try another image file.",
-      imageErrorContentLimit: "Note content exceeds the maximum length limit to insert an image."
+      imageErrorContentLimit: "Note content exceeds the maximum length limit to insert an image.",
+      searchPlaceholder: "Search title or note content...",
+      filterAllClasses: "All Classes",
+      filterAllSubjects: "All Subjects",
+      filterEmptyTitle: "No matching notes",
+      filterEmptyDesc: "Try adjusting your search query or class and subject filters.",
+      resetFilters: "Reset Filters",
+      deleteDialogTitle: "Delete Note?",
+      deleteDialogDesc: "This note will be permanently deleted and cannot be recovered.",
+      deleteDialogConfirm: "Delete Permanently"
     },
     materialsPage: {
       title: "Teaching Materials",
@@ -2016,7 +2037,10 @@ export const dict = {
       previewTableClassEnrollments: "Class Enrollments",
       previewTableMediaAssets: "Local Image Assets",
       successImport: "Data imported successfully!",
-      errorImport: "Invalid file format or an error occurred"
+      errorImport: "Invalid file format or an error occurred",
+      selectLanguagePlaceholder: "Select language",
+      selectThemePlaceholder: "Select theme",
+      importFileTitle: "Choose JSON backup file"
     },
     timeTracker: {
       btnStart: "Start Teaching",
